@@ -1,0 +1,5 @@
+#!/bin/sh
+# Before every commit: put stray files where they belong and refuse broken links.
+# Rules live in scripts/organize.py. Skip once with: git commit --no-verify
+cd "$(git rev-parse --show-toplevel)" || exit 1
+exec python3 scripts/organize.py fix --hook

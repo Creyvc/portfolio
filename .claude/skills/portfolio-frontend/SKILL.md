@@ -48,13 +48,20 @@ assets/icons/         logo.svg + favicon.png / logo-white.png: the two-blade V t
                       full-width, ink in light mode, white in dark; logo.png (og:image) and
                       apple-touch-icon.png: the V on an #F4F4F1 tile
 assets/images/about/  avatar.png, the ink drawing right of the WHO IS text (greyscale, trimmed)
-assets/images/lab/    the Lab rows' hover logos, trimmed to the mark
+assets/projects/<p>/  one folder per project (gair, solevault, tokenz): logo.svg (trimmed to
+                      the mark), images/ (660x1434 web stills, posters), videos/ (60fps mp4),
+                      source/ (full-size design exports, git-ignored, local only)
 docs/                 notes and README screenshots
+scripts/organize.py   the folder rules; .githooks/pre-commit runs it before every commit and
+                      .github/workflows/structure.yml on every push
 ```
 
 All pages sit at the repo root, one level only (2026-11-04 cleanup: src/work/, src/sections/,
 assets/videos/ and the unused images were deleted; they're in git history if needed). Keep it
-that way: a new page goes at the root, its media in assets/images/<page>/. The same day, dead code went too:
+that way: a new page goes at the root, its media in assets/images/<page>/; a project's files go
+in assets/projects/<project>/{images,videos}/ and its logo is assets/projects/<project>/logo.svg.
+Names are lowercase-with-hyphens. Move files with `python3 scripts/organize.py move OLD NEW`,
+which rewrites every reference, and run `npm run check` before reporting a change done. The same day, dead code went too:
 the JS blocks and CSS rules for the old menu, custom cursor, project grid, marquee, black
 divider/dot grid, tag cloud and cartoon eyes (main.js 1895 → 1355 lines, style.css 1660 →
 880). A before/after computed-style diff of every page showed no change. Don't revive them

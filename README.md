@@ -60,32 +60,58 @@ the settled state.
 portfolio/
 ├── index.html               home: name, WORK, / PLAYGROUND, and links, About and Contact pop-ups
 ├── journey.html             Journey
-├── playground.html          Playground (coming soon)
+├── playground.html          Playground: Sole Vault and GAir screens and motion
 ├── lab.html                 Lab: academic and self-initiated projects
 ├── contact.html             contact
 ├── about.html               about (fallback for Who is)
 ├── desktop-only.html        shown to mobile visitors
+├── favicon.ico  CNAME  robots.txt  sitemap.xml
+│
 ├── src/
 │   ├── css/style.css        all styling for the site
 │   └── js/
 │       ├── main.js          all behaviour, one self-contained block per feature
 │       └── grainient.js     the Instagram box's animated gradient on contact (WebGL2)
 ├── assets/
-│   ├── icons/               favicons and logos
-│   └── images/
-│       ├── about/           the WHO IS drawing (avatar.png)
-│       └── lab/             project logos for the Lab page
-├── docs/                    working notes and screenshots
-├── CNAME                    custom domain for GitHub Pages
-├── robots.txt
-├── sitemap.xml
-├── package.json
-├── README.md
-└── .gitignore
+│   ├── icons/               favicons and the V logo
+│   ├── images/<page>/       images that belong to one page (about/avatar.png)
+│   └── projects/<project>/  one folder per project: gair, solevault, tokenz
+│       ├── logo.svg
+│       ├── images/          web-sized stills and posters
+│       ├── videos/          screen recordings and motion
+│       └── source/          full-size design exports (local only, git-ignored)
+│
+├── docs/                    notes, and the screenshots below
+├── scripts/organize.py      keeps this layout: checks, files strays, rewrites links
+├── .githooks/pre-commit     runs the organiser before every commit
+└── .github/workflows/       runs the same check on every push
 ```
 
-The served pages stay at the repository root because GitHub Pages publishes from the root
-of the branch — moving `index.html` would take the site down.
+The served pages and the four files beside them stay at the repository root: GitHub Pages
+publishes from the root of the branch, so moving `index.html` would take the site down.
+
+### Keeping it organised
+
+The layout above is enforced, not just described. `scripts/organize.py` holds the rules, and
+before every commit it:
+
+- **files strays**: a CSS or JS file goes to `src/`, a note to `docs/`, a picture inside a
+  project folder to its `images/` or `videos/`, and anything named `<project>-<name>`
+  (e.g. `gair-boarding-pass.png`) into that project, wherever it was dropped;
+- **renames** to lowercase-with-hyphens (`Hero Shot.PNG` → `hero-shot.png`);
+- **rewrites every link** in the pages to a file it moves, so nothing breaks;
+- **stops the commit** if a page links to a file that doesn't exist, or a file has no
+  obvious home (it says where things go), and lists assets nothing uses.
+
+```bash
+npm run check        # report only
+npm run tidy         # move what has an obvious home, now
+npm run setup        # once per fresh clone: turn on the pre-commit hook
+python3 scripts/organize.py move OLD NEW   # move a file and update every link to it
+```
+
+To start a new project, make `assets/projects/<name>/`; from then on `<name>-…` files are
+filed there automatically.
 
 ## Installation
 

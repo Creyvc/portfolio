@@ -16,8 +16,10 @@ npm-debug.log*
 .env.local
 
 # Local scratch
+__pycache__/
 *.log
 tmp/
 
-# GAir: the 3x Figma exports the videos are built from; the site uses the smaller copies in pics/
-assets/images/lab/gair/source/
+# Raw design exports a project's videos are built from (full-size, local only). The site uses
+# the smaller copies in the project's images/ folder.
+assets/projects/*/source/

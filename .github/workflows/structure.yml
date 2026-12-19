@@ -1,0 +1,14 @@
+# Runs the folder check on every push, so files added from anywhere (another computer,
+# GitHub's upload button) are checked too. A red cross on the commit means something
+# is misplaced or a page links to a missing file; the log says what.
+name: Folder check
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 scripts/organize.py check

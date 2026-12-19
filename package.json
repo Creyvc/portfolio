@@ -17,6 +17,9 @@
   ],
   "scripts": {
     "dev": "python3 -m http.server 8000",
-    "start": "python3 -m http.server 8000"
+    "start": "python3 -m http.server 8000",
+    "check": "python3 scripts/organize.py check",
+    "tidy": "python3 scripts/organize.py fix",
+    "setup": "git config core.hooksPath .githooks"
   }
 }
