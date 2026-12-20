@@ -490,13 +490,13 @@
       // left, then ink floods down it until the line has become the dot. Nothing
       // appears out of nowhere — every mark on screen was made by something.
       const LINE  = 1.5;    // px, the struck line's thickness
-      // all over a quarter quicker than they first were (the owner asked for faster, twice)
-      const DRAW  = 550;    // the line strikes left to right
-      const INK   = 305;    // and floods down into the dot
-      const HOLD  = 270;    // which then sits alone
-      const SPLIT = 1280;   // comes apart, squares off and colours up, all as one
-      const PAUSE = 315;    // the resolved column rests
-      const OPEN  = 1270;   // column -> row, zooming the rest of the way
+      // all over a third quicker than they first were (the owner asked for faster, three times)
+      const DRAW  = 450;    // the line strikes left to right
+      const INK   = 250;    // and floods down into the dot
+      const HOLD  = 220;    // which then sits alone
+      const SPLIT = 1050;   // comes apart, squares off and colours up, all as one
+      const PAUSE = 260;    // the resolved column rests
+      const OPEN  = 1040;   // column -> row, zooming the rest of the way
       const TOTAL = DRAW + INK + HOLD + SPLIT + PAUSE + OPEN;
 
       let done = false;
