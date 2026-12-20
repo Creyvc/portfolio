@@ -36,7 +36,7 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite","name":"Vuthy Cheam","url":"https://vuthycheam.com/"}
 </script>
-<link rel="stylesheet" href="src/css/style.css?v=331">
+<link rel="stylesheet" href="src/css/style.css?v=332">
 <link rel="prefetch" href="contact.html">
 <script>
 /* Arrived from another page of the site: mark <html> BEFORE the body renders so
@@ -78,11 +78,11 @@
   <canvas class="home-steps" aria-hidden="true"></canvas>
 
   <header>
-    <!-- the logo's VC mark alone (as in assets/icons/logo.svg; the owner took the name off),
-         inlined so it takes the header's colour: V and C each a .home-ch of its own, so like
-         the header's letters each goes white over a walker's shadow by itself and goes up out
-         of the mask with the scroll -->
-    <span class="home-name home-logo reveal reveal-1" role="img" aria-label="Vuthy Cheam"><svg class="home-logo-art" viewBox="0 0 106 100" aria-hidden="true" focusable="false"><path class="home-ch" d="M0 0H50 V100 Z"/><path class="home-ch" d="M106 0A50 50 0 0 0 106 100V69A19 19 0 0 1 106 31Z"/></svg></span>
+    <!-- the logo's VC mark alone (as in assets/icons/logo.svg; the owner took the name off):
+         V and C each a .home-ch span cut to its shape by a mask (style.css), so each goes up
+         out of the header's mask with the scroll like the letters; their colour comes from
+         what's behind them, pixel by pixel: white over a walker's shadow, ink over paper -->
+    <span class="home-name home-logo reveal reveal-1" role="img" aria-label="Vuthy Cheam"><span class="home-ch logo-v"></span><span class="home-ch logo-c"></span></span>
     <a class="home-nav home-work reveal reveal-1" href="lab.html" data-pop aria-controls="work-pop" aria-expanded="false">WORK,</a>
     <a class="home-nav home-work home-playground reveal reveal-1" href="playground.html" data-pop aria-controls="play-pop" aria-expanded="false">PLAYGROUND,</a>
     <a class="home-nav reveal reveal-1" href="journey.html">JOURNEY</a>
@@ -176,6 +176,6 @@
     </div>
   </section>
 
-  <script src="src/js/main.js?v=375"></script>
+  <script src="src/js/main.js?v=376"></script>
 </body>
 </html> 

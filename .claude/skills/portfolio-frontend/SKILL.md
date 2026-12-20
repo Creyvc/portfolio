@@ -105,7 +105,8 @@ markup, so a shared change has to be made in every file.
   adds the crisp soles, light, grain and dither at full resolution. Matched pixel for pixel
   against the old single pass (max diff 2/255). The single pass (`FRAGMENT`) stays as the fallback
   (no EXT_color_buffer_float, or more than 4 walkers). The header tint read is asynchronous
-  (PIXEL_PACK_BUFFER plus a fence, picked up by `collect()` a frame or two later). Never go back
+  (PIXEL_PACK_BUFFER plus a fence, picked up by `collect()` a frame or two later): the header's
+  whole strip every third frame for the letters, and the logo's patch every frame. Never go back
   to a blocking `readPixels` into an array: it stalled the page 15–100ms a frame. In `sole()`, keep
   the cheap distance early-out first.
 - **No live 3D on home**: a live three.js astronaut replaced home's walkers on 2026-11-16 and
@@ -130,9 +131,14 @@ markup, so a shared change has to be made in every file.
 - **Header** (home): one line, in order: `.home-name.home-logo`, the logo (since 2026-12-20, in place of
   the plain-text VUTHY CHEAM): the VC mark alone inlined as SVG (the owner had the name beside it
   removed; aria-label keeps "Vuthy Cheam"), as tall as WORK's capitals
-  (2.2rem; top 17px, foot on their baseline, measured), each piece (V, C) a
-  `.home-ch` path in currentColor, so each goes white over a walker's shadow and up out of the
-  mask on scroll like the letters; the header scramble skips it (`:not(.home-logo)`) · `.home-work`
+  (2.2rem; top 17px, foot on their baseline, measured), V and C each a
+  `.home-ch` span cut to shape by a CSS mask, so each goes up out of the mask on scroll like the
+  letters. It goes white over a walker's shadow **pixel by pixel**, not as a whole (the owner asked
+  that it always read, on dark too): "Home steps" lays a `.logo-light` canvas in each piece and
+  paints it white where the glass behind is darker than mid-grey, from its own small read of the
+  logo's patch every frame. A shadow crossing the mark splits it along the shadow's edge. Without
+  WebGL it simply stays ink. Not `backdrop-filter`: it can't be checked in Safari (headless WebKit
+  draws none), and inside the fixed header a mask or clip-path above can cut it off; the header scramble skips it (`:not(.home-logo)`) · `.home-work`
   "WORK," (link to lab.html; Space Grotesk 500 3rem) · `.home-playground` "PLAYGROUND," (link to
   playground.html; 2rem) · `.home-nav` JOURNEY (journey.html) · ABOUT (`.home-about`, opens
   #whois) · CONTACT (opens #contact-pop) · `.time-badge` (`#bkk-time`, 6px dot). No margins

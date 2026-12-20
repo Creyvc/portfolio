@@ -2035,7 +2035,6 @@
   // how much of the glass shows and how dark its shadows are: Home scroll sets these
   canvas.view = { zoom:1, ink:1 };
 
-  let strip = null;
   // drawn at the screen's own pixels (a Retina screen's two to a CSS pixel), so nothing is
   // stretched and soft from a smaller canvas
   function fit(){
@@ -2063,7 +2062,6 @@
       look(bodiesP, grid.w, grid.h, grid.w / innerWidth);
       look(finalP, canvas.width, canvas.height, ratio);
     }
-    strip = null;
     sharp = true;
   }
 
@@ -2303,56 +2301,129 @@
 
 
   // header letters over a shadow go white: the green of what's just been drawn tells,
-  // red having next to none. Only worth reading while a shadow reaches the header. The read
+  // red having next to none. Only worth reading while a shadow reaches the header. A read
   // doesn't wait for the picture (that stalled the page 15-100ms a time): it's queued behind
-  // the frame into a buffer on the GPU, and the letters are set a frame or two later, when
-  // it's in (collect)
+  // the frame into a buffer on the GPU, and taken a frame or two later, when it's in (collect).
+  // Two reads: the header's whole strip for the letters, every third frame, and just the
+  // logo's own patch, every frame, so its white keeps up with the shadow under it (the strip
+  // each frame cost ~2ms to copy out)
   const header = document.querySelector('header');
-  let pbo = null, fence = null, asked = null;
-  function tint(){
-    if (fence) return;                 // one read at a time
-    const ratio = canvas.width / innerWidth;
-    const w = canvas.width, h = Math.min(canvas.height, Math.ceil(header.getBoundingClientRect().bottom * ratio));
-    if (h <= 0) return;
-    pbo = pbo || gl.createBuffer();
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo);
-    if (!strip || strip.length !== w * h * 4){
-      strip = new Uint8Array(w * h * 4);
-      gl.bufferData(gl.PIXEL_PACK_BUFFER, strip.length, gl.STREAM_READ);
+  function reader(){ return { pbo:null, fence:null, data:null, at:null }; }
+  const wide = reader(), small = reader();
+  // read the canvas's rectangle x, top, w, h (canvas pixels, from the top) into rd
+  function ask(rd, x, top, w, h){
+    if (rd.fence || w <= 0 || h <= 0) return;      // one read at a time each
+    rd.pbo = rd.pbo || gl.createBuffer();
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, rd.pbo);
+    if (!rd.data || rd.data.length !== w * h * 4){
+      rd.data = new Uint8Array(w * h * 4);
+      gl.bufferData(gl.PIXEL_PACK_BUFFER, rd.data.length, gl.STREAM_READ);
     }
-    gl.readPixels(0, canvas.height - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+    gl.readPixels(x, canvas.height - top - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, 0);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-    fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    rd.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
-    asked = { w:w, h:h, ratio:ratio };
+    rd.at = { x:x, top:top, w:w, h:h, H:canvas.height, ratio:canvas.width / innerWidth };
   }
-  function collect(){
-    if (!fence) return false;
-    const state = gl.clientWaitSync(fence, 0, 0);
+  // whether rd's read is in (and still fits the canvas): its pixels then in rd.data
+  function take(rd){
+    if (!rd.fence) return false;
+    const state = gl.clientWaitSync(rd.fence, 0, 0);
     if (state === gl.TIMEOUT_EXPIRED) return false;
-    gl.deleteSync(fence);
-    fence = null;
-    if (state === gl.WAIT_FAILED || !strip || strip.length !== asked.w * asked.h * 4) return false;
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo);
-    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, strip);
+    gl.deleteSync(rd.fence);
+    rd.fence = null;
+    if (state === gl.WAIT_FAILED || rd.at.H !== canvas.height || rd.data.length !== rd.at.w * rd.at.h * 4) return false;
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, rd.pbo);
+    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, rd.data);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-    const w = asked.w, h = asked.h, ratio = asked.ratio;
-    let letters = header.querySelectorAll('.home-ch, #bkk-time > [aria-hidden], .time-badge .dot');
-    if (letters.length < 2) letters = header.querySelectorAll('.home-name, .home-nav, #bkk-time, .time-badge .dot');
-    letters.forEach(function(el){
+    return true;
+  }
+  // the green at canvas pixel X, Y (from the top) in rd's read; outside it, the paper's
+  function green(rd, X, Y){
+    const a = rd.at, i = X - a.x, j = a.top + a.h - 1 - Y;
+    return i < 0 || i >= a.w || j < 0 || j >= a.h ? 255 : rd.data[(j * a.w + i) * 4 + 1];
+  }
+
+  function readWide(){
+    const ratio = canvas.width / innerWidth;
+    ask(wide, 0, 0, canvas.width, Math.min(canvas.height, Math.ceil(header.getBoundingClientRect().bottom * ratio)));
+  }
+  function letters(){
+    const ratio = wide.at.ratio;
+    let all = Array.prototype.filter.call(header.querySelectorAll('.home-ch, #bkk-time > [aria-hidden], .time-badge .dot'),
+      el => !el.closest('.home-logo'));
+    if (all.length < 2) all = header.querySelectorAll('.home-name:not(.home-logo), .home-nav, #bkk-time, .time-badge .dot');
+    all.forEach(function(el){
       const r = el.getBoundingClientRect();
-      const x = Math.min(w - 1, Math.round((r.left + r.right) / 2 * ratio));
-      const y = Math.max(0, h - 1 - Math.round((r.top + r.bottom) / 2 * ratio));
-      const green = strip[(y * w + x) * 4 + 1];
-      if (el._over ? green > 120 : green < 90){
+      const g = green(wide, Math.round((r.left + r.right) / 2 * ratio), Math.round((r.top + r.bottom) / 2 * ratio));
+      if (el._over ? g > 120 : g < 90){
         el._over = !el._over;
         el.style[el.classList.contains('dot') ? 'backgroundColor' : 'color'] = el._over ? '#fff' : '';
       }
     });
-    return true;
   }
-  // a still frame's read (reduced motion): looked for each frame till it's in
-  function settle(left){ if (!collect() && fence && left > 0) requestAnimationFrame(function(){ settle(left - 1); }); }
+
+  // the logo's V and C go white pixel by pixel, not whole: each has a canvas laid in it
+  // (style.css .logo-light), white where the glass behind is dark and clear where it's light,
+  // cut to the piece's shape by the piece's own mask, so a shadow crossing the mark splits it
+  // down the shadow's edge and every part of it reads
+  const marks = Array.prototype.map.call(header.querySelectorAll('.home-logo .home-ch'), function(piece){
+    const light = document.createElement('canvas');
+    light.className = 'logo-light';
+    light.setAttribute('aria-hidden', 'true');
+    piece.appendChild(light);
+    return { piece:piece, light:light, pen:light.getContext('2d'), image:null, lit:false };
+  });
+  function readMark(){
+    if (!marks.length) return;
+    const ratio = canvas.width / innerWidth;
+    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+    marks.forEach(function(m){
+      const q = m.piece.getBoundingClientRect();
+      l = Math.min(l, q.left); t = Math.min(t, q.top); r = Math.max(r, q.right); b = Math.max(b, q.bottom);
+    });
+    const x = Math.max(0, Math.floor(l * ratio)), top = Math.max(0, Math.floor(t * ratio));
+    ask(small, x, top, Math.min(canvas.width, Math.ceil(r * ratio)) - x, Math.min(canvas.height, Math.ceil(b * ratio)) - top);
+  }
+  function mark(){
+    const dpr = window.devicePixelRatio || 1, ratio = small.at.ratio;
+    marks.forEach(function(m){
+      const q = m.piece.getBoundingClientRect();
+      const pw = Math.max(1, Math.round(q.width * dpr)), ph = Math.max(1, Math.round(q.height * dpr));
+      if (m.light.width !== pw || m.light.height !== ph || !m.image){
+        m.light.width = pw; m.light.height = ph;
+        m.image = m.pen.createImageData(pw, ph);
+        m.lit = true;               // a new canvas: put it down whatever it holds
+      }
+      const px = m.image.data;
+      let any = false;
+      for (let j = 0; j < ph; j++){
+        const Y = Math.floor((q.top + (j + 0.5) / dpr) * ratio);
+        for (let i = 0; i < pw; i++){
+          // white below mid-grey (where white and ink read as well as each other), ink above,
+          // and a short blend between so the split follows the shadow's soft edge
+          const u = Math.min(1, Math.max(0, (138 - green(small, Math.floor((q.left + (i + 0.5) / dpr) * ratio), Y)) / 36));
+          const a = Math.round(255 * u * u * (3 - 2 * u));
+          const k = (j * pw + i) * 4;
+          px[k] = px[k + 1] = px[k + 2] = 255;
+          px[k + 3] = a;
+          if (a) any = true;
+        }
+      }
+      if (any || m.lit) m.pen.putImageData(m.image, 0, 0);
+      m.lit = any;
+    });
+  }
+
+  function collect(){
+    if (take(wide)) letters();
+    if (take(small)) mark();
+  }
+  // a still frame's reads (reduced motion): looked for each frame till they're in
+  function settle(left){
+    collect();
+    if ((wide.fence || small.fence) && left > 0) requestAnimationFrame(function(){ settle(left - 1); });
+  }
 
   fit();
   const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2361,7 +2432,7 @@
   for (let i = 0; i < WALKERS; i++) walkers.push(walk(begun + i * between(1200, 1900)));
   if (calm){
     // the middle of the walk, whichever line it is
-    const still = () => { walkers.forEach(function(w, i){ place(w, i, w.from + w.length / 2 / w.px / w.stride * w.cycle * 1000); }); paint(); tint(); settle(60); };
+    const still = () => { walkers.forEach(function(w, i){ place(w, i, w.from + w.length / 2 / w.px / w.stride * w.cycle * 1000); }); paint(); readWide(); readMark(); settle(60); };
     still();
     window.addEventListener('resize', function(){ fit(); still(); });
     return;
@@ -2397,13 +2468,15 @@
     });
     paint(passed);
     collect();
-    if (++tick % 3) return;
     // the header's up out of sight (Home scroll): no need to read the glass then; once more
-    // after it's down, to put the letters right
+    // after it's down, to put the letters and the logo right
     if (html.classList.contains('home-scrolled')){ reached = true; return; }
     const reach = header.getBoundingClientRect().bottom;
     const near = walkers.some((w, i) => sizes[i] > 0 && boxes[i * 4 + 1] < reach);
-    if (near || reached) tint();      // once more after, to put the letters back
+    if (near || reached){             // and once more after, to put them back
+      readMark();
+      if (!near || ++tick % 3 === 0) readWide();
+    }
     reached = near;
   })(begun);
 })();
