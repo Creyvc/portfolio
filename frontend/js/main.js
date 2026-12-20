@@ -2650,6 +2650,8 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
     cells = []; edge = [];
     // the grid is anchored on the opening's centre so it sits square on the text
     const x0 = cx - Math.ceil(cx / CELL) * CELL, y0 = cy - Math.ceil(cy / CELL) * CELL;
+    // shared with "About face", whose pixel blocks sit on this same grid
+    panel.pixelGrid = { x0:x0, y0:y0, cell:CELL };
     for (let y = y0; y < H; y += CELL){
       for (let x = x0; x < W; x += CELL){
         const mx = x + CELL / 2, my = y + CELL / 2;
@@ -2730,143 +2732,152 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   });
 })();
 
-/* About face (home): the owner's avatar in ABOUT, made from two pictures they sent, combined: a
-   head built of collage cards (paper ones printed with headings and lines where the light falls,
-   near-black ones in the shadow, after a poster of a head made of documents) and liquid chrome,
-   the image pulled into thin vertical streaks that wiggle sideways, orange and blue light running
-   down them (after a BOTS poster). The head is our own: a bust modelled from signed distances and
-   lit from the upper left, rendered once into head-field.png (r: its hollows, eye sockets, mouth,
-   nostrils; g: how dark the light leaves it; b: its silhouette), which is all the shader reads.
-   When ABOUT opens it plays a 2s reveal: the head starts as liquid chrome streaks, the ripple
-   calms, and the cards come up into place out of their masks one by one, base layer first. Then
-   it ripples gently while open, chrome glints running over the dark cards. One WebGL2 pass on a
-   small canvas. Without WebGL2 the still (avatar.png, a frame of this) stays; reduced motion gets
-   one settled frame. */
+/* About face (home): the owner's avatar in ABOUT, after reference pictures they sent: a dark head
+   turned toward the words, an orange wraparound visor across the eyes (a "NOISE OFF" poster),
+   dragging behind into a soft horizontal smear and thin streaks with rainbow edges, then breaking
+   into pixel blocks (an album cover's dove), with small technical marks round it: corner
+   brackets, a blue bar, blue points with labels, lime crosses, pink dashes (a collage poster). Not
+   a sticker that pops up with the words: it's drawn on the pop-up's own layer, still, and its
+   blocks sit on the same 18px grid as the black blocks round the opening ("About pixels"), the
+   trail turning to their black as it nears them, so the head and the blocks are one piece.
+   It comes in with the blocks: coarse blocks first, finer, then the smooth head, the smear and
+   streaks stretching out and the marks turning up (2s, the owner's 2 seconds); while open the
+   streaks and blocks flicker and now and then a band of rows slips. Closing (panel.exit, before
+   the blocks') breaks it back into blocks. The head is our own: a bust modelled from signed
+   distances and lit once into head-field.png (r: the skin's light, g: the visor's, b: the
+   silhouette). One WebGL2 pass on a canvas from the head to the window's right edge, and a 2D
+   canvas for the marks. Without WebGL2 the still (avatar.png) sits with the words; reduced
+   motion gets the settled frame. */
 (function(){
   const panel = document.getElementById('whois');
   const box = panel && panel.querySelector('.whois-face');
-  const img = box && box.querySelector('.whois-avatar');   // the still, for no WebGL
-  const canvas = box && box.querySelector('.whois-face-gl');
-  if (!img || !canvas) return;
+  const canvas = panel && panel.querySelector('.whois-head');
+  const hud = panel && panel.querySelector('.whois-hud');
+  if (!box || !canvas || !hud) return;
   const gl = canvas.getContext('webgl2', { premultipliedAlpha:true, antialias:false });
   if (!gl) return;
+  const marks = hud.getContext('2d');
   const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const REVEAL_MS = 2000;            // the owner's 2 seconds
-  const FADE_MS = 500;               // the pop-up's own fade out, which it keeps moving through
+  const IN_MS = 2000;                // the owner's 2 seconds
+  const OUT_MS = 520;                // just inside the blocks' own 600ms exit
+  const AROUND = { l:70, t:44, b:44 };   // the canvases reach this far round the head (css px)
+  const BLUE = '#2340ff', PINK = '#e5489f', LIME = '#b5e61d', INK = 'rgba(23,24,28,0.8)';
 
   const VERT = `#version 300 es
-in vec2 aPos; out vec2 vUv;
-void main(){ vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }`;
+in vec2 aPos;
+void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }`;
   const FRAG = `#version 300 es
 precision highp float;
-uniform sampler2D uField;      // r: the head's hollows, g: how dark the light leaves it, b: the head
-uniform float uTime, uReveal;
-uniform vec2 uPx;              // the canvas in device pixels
-in vec2 vUv; out vec4 outColor;
+uniform sampler2D uField;      // r: the skin's light, g: the visor's, b: the silhouette
+uniform vec4 uBox;             // the head, in canvas pixels (x, y from the top, w, h)
+uniform vec2 uSize, uGrid;     // the canvas; the black blocks' grid origin, in canvas pixels
+uniform float uCell, uTime, uLevel;
+out vec4 outColor;
 
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float ease(float x){ x = clamp(x, 0.0, 1.0); return x < 0.5 ? 4.0 * x * x * x : 1.0 - pow(-2.0 * x + 2.0, 3.0) / 2.0; }
 
-// one layer of cards: a grid split down unevenly (a card halves up to twice), each card
-// stopping short of its neighbours by its own margins; a = 0 where there's no card
-vec4 cards(vec2 q, float base, vec2 shift, float seed, float inset, float rv, out float paper){
-  paper = 0.0;
-  vec2 asp = vec2(uPx.x / uPx.y, 1.0);   // cards square to the eye in a tall canvas
-  vec2 size = vec2(base), p = (q + shift) * asp, id = floor(p / size);
-  for (int l = 0; l < 2; l++){
-    if (hash(id + seed + float(l) * 7.13) > 0.34 + float(l) * 0.1) break;
-    size *= 0.5; id = floor(p / size);
-  }
-  vec2 lp = (p - id * size) / size;
-  float h1 = hash(id * 1.7 + seed), h2 = hash(id * 3.3 + seed + 1.0), h3 = hash(id * 5.9 + seed + 2.0);
-  vec2 lo = inset * vec2(h1, h2), hi = 1.0 - inset * vec2(h3, h1);
-  if (any(lessThan(lp, lo)) || any(greaterThan(lp, hi))) return vec4(0.0);
-  vec2 cp = (lp - lo) / (hi - lo);
-  // up into its place out of its mask, each card in its own turn
-  float k = ease(rv * 1.7 - h2 * 0.7);
-  if (cp.y < 1.0 - k) return vec4(0.0);
-  vec2 cc = vec2(cp.x, cp.y - (1.0 - k));
-  // paper where the light falls, near-black card in the shadow
-  float d = texture(uField, (id + 0.5) * size / asp - shift).g;
-  paper = smoothstep(0.4, 0.16, d);
-  float tone = mix(mix(0.03, 0.2, h3 * h3), mix(0.8, 0.97, h1), paper);
-  vec3 col = mix(vec3(tone * 0.94, tone * 0.97, tone * 1.04), vec3(tone, tone * 0.985, tone * 0.95), paper);
-  // printed on it: a heading and lines of text, or a picture, or nothing
-  float kind = hash(id * 9.1 + seed);
-  vec2 cardPx = size / asp * (hi - lo) * uPx;
-  float print = 0.0;
-  if (kind < 0.55){
-    float rows = max(2.0, floor(cardPx.y / 5.0));
-    float ry = cc.y * rows, row = floor(ry);
-    float end = 0.5 + 0.38 * hash(vec2(row, h1 * 91.0));
-    print = step(0.5, fract(ry)) * step(0.12, cc.x) * step(cc.x, end) * step(0.26, cc.y) * step(cc.y, 0.9) * 0.55;
-    print = max(print, step(0.08, cc.y) * step(cc.y, 0.18) * step(0.12, cc.x) * step(cc.x, 0.55 + 0.3 * h1) * 0.9);
-  } else if (kind < 0.64){
-    float inPic = step(0.1, cc.x) * step(cc.x, 0.9) * step(0.12, cc.y) * step(cc.y, 0.88);
-    // a photo, washed out and cool, like the prints on the poster
-    float lum = 0.18 + 0.6 * cc.y * (0.5 + 0.5 * h1);
-    vec3 pic = mix(vec3(lum), vec3(lum * 0.85, lum * 0.95, lum * 1.12), h2);
-    col = mix(col, pic, inPic * 0.9);
-  }
-  // dark ink on paper, and only a faint grey on the dark cards, so the shadow stays black
-  col = mix(col, paper > 0.5 ? vec3(0.1) : vec3(0.34), print * mix(0.6, 1.0, paper));
-  // a hairline round its edge
-  vec2 e = min(cp, 1.0 - cp) * cardPx;
-  col *= 0.72 + 0.28 * smoothstep(0.0, 1.6, min(e.x, e.y));
-  return vec4(col, 1.0);
+vec3 field(vec2 P){
+  vec2 uv = (P - uBox.xy) / uBox.zw;
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec3(0.0);
+  return texture(uField, uv).rgb;
 }
+// the head at a point, premultiplied: near-black skin catching soft light, the visor dark
+// orange glass that glows where the light falls on it
+vec4 head(vec2 P){
+  vec3 f = field(P);
+  vec3 skin = vec3(0.022, 0.024, 0.028) + vec3(0.8, 0.82, 0.86) * f.r;
+  vec3 glass = vec3(0.24, 0.05, 0.01) + vec3(1.0, 0.42, 0.1) * pow(f.g, 1.4) * 0.95;
+  return vec4(mix(skin, glass, step(0.02, f.g)) * f.b, f.b);
+}
+vec4 over(vec4 top, vec4 under){ return top + under * (1.0 - top.a); }
 
 void main(){
-  vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
-  float t = uTime, r = ease(uReveal);
-  float amp = mix(1.0, 0.14, r);                  // liquid at first, a gentle ripple once settled
-  // thin vertical streaks, wiggling sideways down their length, the columns sliding up and down
-  float wig = sin(uv.y * 34.0 + t * 2.1 + sin(uv.x * 8.0 + t * 0.6) * 2.2);
-  float wig2 = sin(uv.y * 87.0 - t * 2.9 + uv.x * 23.0);
-  vec2 q = uv;
-  q.x += (wig * 0.014 + wig2 * 0.005) * amp;
-  q.y += (sin(uv.x * 13.0 + t * 0.8) * 0.025 + sin(uv.x * 47.0 - t * 1.6) * 0.01) * amp;
-  // the head and its shading smeared down the columns
-  float smear = 0.09 * amp * amp + 0.004, sil = 0.0, dens = 0.0;
-  for (int i = 0; i < 7; i++){
-    vec4 f = texture(uField, q + vec2(0.0, (float(i) / 6.0 - 0.5) * smear));
-    sil += f.b; dens += f.g;
-  }
-  sil /= 7.0; dens /= 7.0;
-  if (sil < 0.003){ outColor = vec4(0.0); return; }
-  vec4 here = texture(uField, q);
-  float hollow = here.r;
+  vec2 P = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y);
+  float t = uTime, L = uLevel, W = uBox.z;
+  // how far back of the face a point sits: 0 at the head's middle, 1 well out behind it
+  float back = clamp((P.x - (uBox.x + W * 0.5)) / (W * 1.4), 0.0, 1.0);
 
-  // chrome: bands of light that follow the face's shading, cut into fine vertical lines
-  float lines = 0.55 + 0.45 * sin(q.x * 260.0 + wig * 3.0);
-  float band = sin(q.y * 10.0 + dens * 9.0 + t * 0.7 + wig * 1.2);
-  float glint = smoothstep(0.55, 1.0, band) * lines;
-  vec3 hue = mix(vec3(1.0, 0.42, 0.12), vec3(0.22, 0.5, 1.0), 0.5 + 0.5 * sin(q.y * 5.0 - t * 0.4 + q.x * 3.0));
-  vec3 dark = vec3(0.015, 0.02, 0.03);
-  vec3 light = hue * glint * 0.9 + vec3(pow(glint, 4.0) * 0.8);
+  // now and then a band of rows slips sideways
+  float band = floor(P.y / (uCell * 0.5)), beat = floor(t * 1.6);
+  float slip = step(0.94, hash(vec2(band, beat))) * (hash(vec2(band, beat + 3.0)) - 0.5) * W * 0.14 * step(0.98, L);
+  vec2 Q = P + vec2(slip, 0.0);
 
-  // the cards: a coarse base layer, then finer cards over it with gaps between them
-  float pA, pB;
-  vec4 B = cards(q, 1.0 / 6.0, vec2(0.0), 11.0, 0.0, uReveal * 1.3, pB);
-  vec4 A = cards(q, 1.0 / 9.0, vec2(0.37, 0.11), 3.0, 0.16, uReveal, pA);
-  vec3 col = dark + light;
-  if (B.a > 0.0 || A.a > 0.0){
-    float paper = A.a > 0.0 ? pA : pB;
-    col = (A.a > 0.0 ? A.rgb : B.rgb) + light * mix(1.0, 0.45, r) * (1.0 - paper * 0.8);
+  // coming in (and going), the head is coarse blocks on the black blocks' grid, then finer:
+  // 18, 9, 4.5, 2.25px, then smooth
+  float steps = floor(clamp((L - 0.3) / 0.45, 0.0, 1.0) * 4.0 + 0.0001);
+  float bs = uCell * exp2(-steps);
+  vec2 Qq = L < 0.75 ? (floor((Q - uGrid) / bs) + 0.5) * bs + uGrid : Q;
+  // and the coarse blocks turn up one by one, the back of the head first
+  float turn = hash(floor((Q - uGrid) / uCell) * 0.71);
+  float shown = step(turn, clamp(L * 3.2 - (1.0 - back) * 0.6, 0.0, 1.0));
+
+  // the head, sharp at the face, smeared behind (to the right) like something moving fast
+  vec4 sharp = head(Qq);
+  vec4 smear = vec4(0.0);
+  float reach = W * (0.12 + 0.5 * L);
+  for (int k = 1; k <= 12; k++){
+    float d = float(k) / 12.0;
+    smear += head(Qq - vec2(reach * d * d, 0.0)) * (1.0 - d);
   }
-  // the head's own light over the cards, so it reads round, not flat
-  col *= 1.0 - 0.6 * smoothstep(0.1, 0.9, here.g) * smoothstep(0.2, 0.6, r);
-  // the hollows (eye sockets, mouth, nostrils) darkened over the cards, so it reads as a face
-  col = mix(col, vec3(0.02), hollow * 0.9 * smoothstep(0.2, 0.6, r));
-  float a = clamp(sil * 1.2, 0.0, 1.0);
-  outColor = vec4(min(col, vec3(1.0)) * a, a);
+  smear /= 5.5;
+  float keep = 1.0 - smoothstep(0.05, 0.45, back);
+  vec4 col = over(sharp * keep, smear * 0.92);
+
+  // the visor's rim, a thin bright line where the glass ends
+  vec2 px = 1.6 / uBox.zw;
+  vec2 uv = (Qq - uBox.xy) / uBox.zw;
+  float vN = step(0.02, texture(uField, uv - vec2(0.0, px.y)).g), vS = step(0.02, texture(uField, uv + vec2(0.0, px.y)).g);
+  float rim = abs(vN - vS) * step(0.0, uv.x) * step(uv.x, 1.0) * keep;
+  col.rgb += vec3(1.0, 0.55, 0.18) * rim * 0.9 * col.a;
+
+  // thin streaks out behind, each row its own length, flickering, with rainbow edges
+  float rowH = max(1.0, uCell / 8.0);
+  float row = floor(Q.y / rowH), flick = floor(t * 6.0);
+  float rs = hash(vec2(row, flick * 0.13 + 1.0));
+  float len = W * (0.25 + 1.9 * rs * rs) * smoothstep(0.35, 0.85, L);
+  vec4 st = vec4(0.0); float aR = 0.0, aB = 0.0;
+  for (int k = 0; k < 10; k++){
+    float d = (float(k) + 0.5) / 10.0;
+    vec2 at = Q - vec2(len * d, 0.0);
+    vec4 h = head(at);
+    st = max(st, h * (1.0 - d));
+    aR = max(aR, head(at + vec2(0.0, rowH * 1.5)).a * (1.0 - d));
+    aB = max(aB, head(at - vec2(0.0, rowH * 1.5)).a * (1.0 - d));
+  }
+  float rowsOn = step(0.42, hash(vec2(row, 7.0)));
+  float out_ = smoothstep(0.0, 0.18, back);
+  st *= rowsOn * out_;
+  col = over(st * 0.85, col);
+  float fringe = abs(aR - aB) * rowsOn * out_ * smoothstep(0.35, 0.85, L);
+  vec3 hue = 0.5 + 0.5 * cos(6.2832 * (hash(vec2(row, 2.0)) + vec3(0.0, 0.33, 0.67)));
+  col = over(vec4(hue * fringe * 0.55, fringe * 0.55), col);
+
+  // pixel blocks out behind, on the black blocks' grid (some split in four), each carrying the
+  // head's tone from further in front; far back they're the black blocks' own black
+  vec2 g = (P - uGrid) / uCell, cell = floor(g);
+  float fine = step(0.6, hash(cell * 1.31));
+  vec2 sub = floor(g * 2.0);
+  vec2 cid = fine > 0.5 ? sub + 517.0 : cell;
+  vec2 centre = (fine > 0.5 ? (sub + 0.5) * uCell * 0.5 : (cell + 0.5) * uCell) + uGrid;
+  float cb = clamp((centre.x - (uBox.x + W * 0.5)) / (W * 1.4), 0.0, 1.0);
+  float tick = floor(t / 0.3);
+  float roll = hash(cid + vec2(mod(tick, 7.0) * step(0.7, hash(cid * 0.37)), 0.0));
+  vec4 hc = head(centre - vec2(hash(cid + 5.0) * W * 0.9 * cb, 0.0));
+  float on = step(roll, cb * 0.8) * step(0.25, hc.a) * smoothstep(0.2, 0.6, L);
+  vec3 bc = mix(hc.rgb / max(hc.a, 0.001), vec3(0.043), smoothstep(0.35, 0.85, cb));
+  col = mix(col, vec4(bc, 1.0), on);
+
+  col *= shown;
+  // grain, like the prints
+  col.rgb += (hash(P + fract(t) * 91.0) - 0.5) * 0.06 * col.a;
+  outColor = clamp(col, 0.0, 1.0);
 }`;
 
   function shader(type, src){
-    const s = gl.createShader(type);
-    gl.shaderSource(s, src);
-    gl.compileShader(s);
-    return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    return gl.getShaderParameter(sh, gl.COMPILE_STATUS) ? sh : null;
   }
   const vs = shader(gl.VERTEX_SHADER, VERT), fs = shader(gl.FRAGMENT_SHADER, FRAG);
   if (!vs || !fs) return;
@@ -2880,9 +2891,8 @@ void main(){
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  const uTime = gl.getUniformLocation(prog, 'uTime');
-  const uReveal = gl.getUniformLocation(prog, 'uReveal');
-  const uPx = gl.getUniformLocation(prog, 'uPx');
+  const u = {};
+  ['uBox', 'uSize', 'uGrid', 'uCell', 'uTime', 'uLevel'].forEach(function(n){ u[n] = gl.getUniformLocation(prog, n); });
 
   // the head's field, as rendered (no colour handling, so the numbers arrive as they are)
   function load(){
@@ -2904,46 +2914,143 @@ void main(){
     });
   }
 
-  let ready = null, raf = 0, start = 0, stopAt = 0;
+  // where things are: the head's box in the panel (offset*, so the words' pop-in doesn't move
+  // it), and the canvases from just in front of it to the window's right edge
+  let ratio = 1, rect = null, head = null, grid = null;
+  function fit(){
+    ratio = Math.min(window.devicePixelRatio || 1, 2);
+    let x = 0, y = 0, n = box;
+    while (n && n !== panel){ x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
+    head = { x:x, y:y, w:box.offsetWidth, h:box.offsetHeight };
+    rect = { x:x - AROUND.l, y:y - AROUND.t, w:panel.clientWidth - (x - AROUND.l), h:head.h + AROUND.t + AROUND.b };
+    [canvas, hud].forEach(function(c){
+      c.style.left = rect.x + 'px'; c.style.top = rect.y + 'px';
+      c.style.width = rect.w + 'px'; c.style.height = rect.h + 'px';
+      c.width = Math.round(rect.w * ratio); c.height = Math.round(rect.h * ratio);
+    });
+    const pg = panel.pixelGrid || { x0:0, y0:0, cell:18 };
+    grid = pg;
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.uniform4f(u.uBox, (head.x - rect.x) * ratio, (head.y - rect.y) * ratio, head.w * ratio, head.h * ratio);
+    gl.uniform2f(u.uSize, canvas.width, canvas.height);
+    gl.uniform2f(u.uGrid, (pg.x0 - rect.x) * ratio, (pg.y0 - rect.y) * ratio);
+    gl.uniform1f(u.uCell, pg.cell * ratio);
+  }
+
+  // the marks, placed on the head (fractions of its box) or out along the trail; each turns up
+  // at its own point of the coming in (at), and while open one now and then blinks
+  const MARKS = [
+    { at:0.55, kind:'brackets' },
+    { at:0.6, kind:'bar', x:-0.1, y:0.3, w:5, h:30 },
+    { at:0.66, kind:'point', x:0.12, y:0.32, label:'P1' },
+    { at:0.7, kind:'point', x:0.66, y:0.37, label:'P2' },
+    { at:0.74, kind:'point', x:0.36, y:0.52, label:'P3' },
+    { at:0.78, kind:'point', x:0.62, y:0.1, label:'P4' },
+    { at:0.62, kind:'label', x:1.02, y:-0.05, text:'VC.01', sub:'SYS.ON' },
+    { at:0.8, kind:'line', y:0.34 },
+    { at:0.72, kind:'cross', x:1.25, y:0.22 }, { at:0.76, kind:'cross', x:1.6, y:0.4 },
+    { at:0.82, kind:'cross', x:1.95, y:0.18 }, { at:0.86, kind:'cross', x:1.4, y:0.62 },
+    { at:0.9, kind:'cross', x:2.2, y:0.5 },
+    { at:0.7, kind:'dash', x:1.1, y:0.45 }, { at:0.8, kind:'dash', x:1.7, y:0.3 }, { at:0.88, kind:'dash', x:2.05, y:0.66 },
+    { at:0.92, kind:'num', x:0.98, y:1.04, text:'026.12' }
+  ];
+  let blink = -1;
+  function drawMarks(level){
+    marks.setTransform(ratio, 0, 0, ratio, 0, 0);
+    marks.clearRect(0, 0, rect.w, rect.h);
+    const hx = head.x - rect.x, hy = head.y - rect.y, hw = head.w, hh = head.h;
+    marks.font = '500 7px ' + getComputedStyle(document.body).fontFamily;
+    marks.textBaseline = 'top';
+    MARKS.forEach(function(m, i){
+      if (level < m.at || i === blink) return;
+      const x = hx + (m.x || 0) * hw, y = hy + (m.y || 0) * hh;
+      marks.lineWidth = 1;
+      if (m.kind === 'brackets'){
+        const l = hx - 12, t = hy - 10, r = hx + hw + 12, b = hy + hh + 10, k = 7;
+        marks.strokeStyle = INK;
+        marks.beginPath();
+        marks.moveTo(l, t + k); marks.lineTo(l, t); marks.lineTo(l + k, t);
+        marks.moveTo(r - k, t); marks.lineTo(r, t); marks.lineTo(r, t + k);
+        marks.moveTo(l, b - k); marks.lineTo(l, b); marks.lineTo(l + k, b);
+        marks.moveTo(r - k, b); marks.lineTo(r, b); marks.lineTo(r, b - k);
+        marks.stroke();
+      } else if (m.kind === 'bar'){
+        marks.fillStyle = BLUE; marks.fillRect(x, y, m.w, m.h);
+      } else if (m.kind === 'point'){
+        marks.strokeStyle = BLUE; marks.strokeRect(x - 3.5, y - 3.5, 7, 7);
+        marks.fillStyle = BLUE; marks.fillRect(x - 1.5, y - 1.5, 3, 3);
+        marks.fillText(m.label, x + 6, y - 4);
+      } else if (m.kind === 'label'){
+        marks.fillStyle = BLUE; marks.fillRect(x, y, 3, 18);
+        marks.fillText(m.text, x + 6, y);
+        marks.fillText(m.sub, x + 6, y + 9);
+      } else if (m.kind === 'line'){
+        marks.strokeStyle = 'rgba(23,24,28,0.35)';
+        marks.beginPath(); marks.moveTo(hx + hw + 14, y + 0.5); marks.lineTo(rect.w, y + 0.5); marks.stroke();
+        for (let k = 1; k < 6; k++){ const tx = hx + hw + 14 + k * 34; marks.beginPath(); marks.moveTo(tx + 0.5, y - 3); marks.lineTo(tx + 0.5, y + 3); marks.stroke(); }
+      } else if (m.kind === 'cross'){
+        marks.strokeStyle = LIME; marks.lineWidth = 1.4;
+        marks.beginPath(); marks.moveTo(x - 4, y); marks.lineTo(x + 4, y); marks.moveTo(x, y - 4); marks.lineTo(x, y + 4); marks.stroke();
+      } else if (m.kind === 'dash'){
+        marks.fillStyle = PINK; marks.fillRect(x, y, 12, 2.5);
+      } else if (m.kind === 'num'){
+        marks.fillStyle = INK; marks.fillText(m.text, x, y);
+      }
+    });
+  }
+
+  let ready = null, raf = 0, start = 0, level = 0, from = 0, to = 0, span = 1, t0 = 0, lastBlink = 0;
   function prepare(){
     if (!ready) ready = load().then(function(){ box.classList.add('is-live'); });
     return ready;
   }
-  function fit(){
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.round(box.offsetWidth * ratio), h = Math.round(box.offsetHeight * ratio);
-    if (canvas.width !== w || canvas.height !== h){ canvas.width = w; canvas.height = h; }
-    gl.viewport(0, 0, w, h);
-    gl.uniform2f(uPx, w, h);
-  }
-  function draw(t, reveal){
-    gl.uniform1f(uTime, t);
-    gl.uniform1f(uReveal, reveal);
+  function draw(now){
+    gl.uniform1f(u.uTime, (now - t0) / 1000);
+    gl.uniform1f(u.uLevel, level);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    drawMarks(level);
   }
   function frame(now){
-    draw((now - start) / 1000, Math.min(1, (now - start) / REVEAL_MS));
-    if (!stopAt || now < stopAt) raf = requestAnimationFrame(frame);
+    const k = Math.min(1, (now - start) / span);
+    level = from + (to - from) * k;
+    if (level >= 1 && now - lastBlink > 600){
+      lastBlink = now;
+      blink = Math.random() < 0.6 ? (Math.random() * MARKS.length) | 0 : -1;
+    }
+    draw(now);
+    if (to > 0 || k < 1) raf = requestAnimationFrame(frame);
+    else { raf = 0; gl.clear(gl.COLOR_BUFFER_BIT); marks.clearRect(0, 0, hud.width, hud.height); }
+  }
+  function run(target, ms){
+    cancelAnimationFrame(raf);
+    from = level; to = target; span = Math.max(1, ms * Math.abs(target - level)); start = performance.now();
+    raf = requestAnimationFrame(frame);
   }
   function open(){
     prepare().then(function(){
       if (!panel.classList.contains('is-open')) return;
-      cancelAnimationFrame(raf);
       fit();
-      stopAt = 0;
-      if (still){ draw(3, 1); return; }
-      start = performance.now();
-      raf = requestAnimationFrame(frame);
+      t0 = performance.now();
+      if (still){ level = 1; blink = -1; draw(t0 + 3000); return; }
+      level = 0;
+      run(1, IN_MS);
     }, function(){});
   }
+  // closing: the head breaks back into blocks just ahead of the blocks going
+  const exitBlocks = panel.exit;
+  panel.exit = function(){
+    if (ready && !still && level > 0) run(0, OUT_MS);
+    return typeof exitBlocks === 'function' ? exitBlocks() : Promise.resolve();
+  };
   new MutationObserver(function(){
     if (panel.classList.contains('is-open')) open();
-    else if (raf) stopAt = performance.now() + FADE_MS;   // keeps moving while the pop-up fades
+    else if (still){ level = 0; gl.clear(gl.COLOR_BUFFER_BIT); marks.clearRect(0, 0, hud.width, hud.height); }
+    else if (level > 0 && to !== 0) run(0, OUT_MS);   // closed some other way than panel.exit
   }).observe(panel, { attributes:true, attributeFilter:['class'] });
   window.addEventListener('resize', function(){
     if (!ready || !panel.classList.contains('is-open')) return;
     fit();
-    if (still) draw(3, 1);
+    if (still) draw(t0 + 3000);
   });
   // load the head's field early, while the page is idle, so the first open starts at once
   (window.requestIdleCallback || setTimeout)(function(){ prepare().catch(function(){}); });
