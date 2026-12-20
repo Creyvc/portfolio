@@ -98,6 +98,16 @@ markup, so a shared change has to be made in every file.
 - **Home background**: none since 2026-11-05. The owner removed the grainient (and its
   per-letter white/ink text tinting); home is plain paper and every piece of text, the
   lockup words and logo included, is solid ink. grainient.js now only drives contact's Instagram box.
+- **Walkers** (home, `canvas.home-steps`, main.js "Home steps"): shadows of people walking
+  under frosted glass, drawn by a WebGL2 shader. Since 2026-12-20 it's two passes, which keeps the
+  frame rate at 60 on a 2x screen (before: ~23fps, ~64ms GPU a frame). BODIES draws the soft limbs
+  into an RGBA16F grid at 1/3 CSS px (`SMALL = 3`, one walker per channel, so at most 4). FINAL
+  adds the crisp soles, light, grain and dither at full resolution. Matched pixel for pixel
+  against the old single pass (max diff 2/255). The single pass (`FRAGMENT`) stays as the fallback
+  (no EXT_color_buffer_float, or more than 4 walkers). The header tint read is asynchronous
+  (PIXEL_PACK_BUFFER plus a fence, picked up by `collect()` a frame or two later). Never go back
+  to a blocking `readPixels` into an array: it stalled the page 15–100ms a frame. In `sole()`, keep
+  the cheap distance early-out first.
 - **No live 3D on home**: a live three.js astronaut replaced home's walkers on 2026-11-16 and
   was removed by the owner the same day; three.js is not vendored any more.
 - **No preloader** (since 2026-11-16, the owner's call): home opens straight onto the page.
@@ -117,7 +127,11 @@ markup, so a shared change has to be made in every file.
 - **No menu on home** (yet): the user removed the orage.studio-style menu again, so
   home is just the time and the lockup. Inner pages are only reachable by URL
   until a menu returns, so ask before adding one.
-- **Header** (home): one line, in order: `.home-name` VUTHY CHEAM (plain text) · `.home-work`
+- **Header** (home): one line, in order: `.home-name.home-logo`, the logo (since 2026-12-20, in place of
+  the plain-text VUTHY CHEAM): the lockup inlined as SVG, its VC mark as tall as WORK's capitals
+  (2.2rem; top 17px, foot on their baseline, measured), every piece (V, C, each letter) a
+  `.home-ch` path in currentColor, so each goes white over a walker's shadow and up out of the
+  mask on scroll like the letters; the header scramble skips it (`:not(.home-logo)`) · `.home-work`
   "WORK," (link to lab.html; Space Grotesk 500 3rem) · `.home-playground` "PLAYGROUND," (link to
   playground.html; 2rem) · `.home-nav` JOURNEY (journey.html) · ABOUT (`.home-about`, opens
   #whois) · CONTACT (opens #contact-pop) · `.time-badge` (`#bkk-time`, 6px dot). No margins

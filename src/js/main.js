@@ -985,7 +985,7 @@
    values through _setTime; a letter mid-churn settles on the latest one. It's
    all mono, so those letters need no held width. Reduced motion: no effect. */
 (function(){
-  const links = document.querySelectorAll('header .home-nav, header .home-name, .close-label');
+  const links = document.querySelectorAll('header .home-nav, header .home-name:not(.home-logo), .close-label');
   if (!links.length) return;
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const GLYPHS = '01<>[]{}/\\|=+*-#%&$ABCDEFGHKMNXZ';
@@ -1766,7 +1766,7 @@
       vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
       gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
     }`;
-  const FRAGMENT = `#version 300 es
+  const COMMON = `#version 300 es
     precision highp float;
     #define WALKERS ${WALKERS}
     #define LIMBS ${LIMBS}
@@ -1870,13 +1870,15 @@
     // shadow. All one colour, soft only at the edge; the heel leaving first as it lifts, the
     // toe last. Measured in foot lengths from the heel, y running towards the big toe's side
     float sole(vec2 p, vec4 ends, vec4 raised, float size){
+      // nothing past a foot and a half from the heel (measured on the window: a shoe tipped up
+      // looks short, and a bound in its own lengths would cut straight across it); asked
+      // first, as it's cheap and most of the window is far from any foot
+      vec2 off = p - (ends.xy + ends.zw) * 0.5;
+      if (dot(off, off) > sq(1.5 * size)) return 0.0;
       vec2 axis = ends.zw - ends.xy;
       float span = max(dot(axis, axis), 1e-4);
       vec2 q = vec2(dot(p - ends.xy, axis) / span, dot(p - ends.xy, vec2(-axis.y, axis.x)) * inversesqrt(span) / size * raised.w);
-      // nothing past a foot and a half from the heel (measured on the window: a shoe tipped up
-      // looks short, and a bound in its own lengths would cut straight across it)
-      vec2 off = p - (ends.xy + ends.zw) * 0.5;
-      if (dot(off, off) > sq(1.5 * size) || abs(q.y) > 0.9) return 0.0;
+      if (abs(q.y) > 0.9) return 0.0;
       // a shoe's curve: the outer edge bowing out a little, the toe turned in
       float arc = 0.05 * (sq((q.x - 0.5) / 0.5) - 0.6);
       vec2 qc = vec2(q.x, q.y - arc);
@@ -1898,6 +1900,26 @@
     }
     float noise(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
+    // the light, the frost and the dither over it, for ink as much shadow as there is here
+    vec4 finish(float ink){
+      ink *= uInk * 1.35;
+      // the light: brightest a little above the middle, falling off to the edges and corners
+      vec2 uv = gl_FragCoord.xy / vec2(uMid.x * 2.0 * uRatio, uHeight);
+      float fall = smoothstep(0.25, 1.05, length((uv - vec2(0.5, 0.56)) * vec2(1.25, 1.0)));
+      vec3 c = mix(LIGHT, EDGE, fall * 0.85);
+      // the haze comes quickly and the figure darkens early, so a whole body reads, not only
+      // what's pressed on the glass
+      c = mix(c, HAZE, 1.0 - exp(-ink * 3.2));
+      c = mix(c, INK, smoothstep(0.22, 0.95, ink));
+      c = mix(c, DEEP, smoothstep(0.8, 1.9, ink));
+      // the frost itself: a fine grain that stays put as the shadows pass behind it
+      c *= 1.0 + (noise(floor(gl_FragCoord.xy / uRatio) * 1.37 + 3.1) - 0.5) * 0.022;
+      // a triangular dither of two noises, so the long soft gradients don't band into steps
+      return vec4(c + (noise(gl_FragCoord.xy) + noise(gl_FragCoord.xy + vec2(17.0, 59.0)) - 1.0) / 255.0, uTrail);
+    }
+  `;
+  // all of it in one pass, at the screen's pixels: used where half-float targets can't be drawn to
+  const FRAGMENT = COMMON + `
     void main(){
       vec2 p = vec2(gl_FragCoord.x, uHeight - gl_FragCoord.y) / uRatio;
       p = uMid + (p - uMid) / uZoom;
@@ -1921,20 +1943,54 @@
         }
         ink += pow(body, 1.0 / JOIN) * uFade[i];
       }
-      ink *= uInk * 1.35;
-      // the light: brightest a little above the middle, falling off to the edges and corners
-      vec2 uv = gl_FragCoord.xy / vec2(uMid.x * 2.0 * uRatio, uHeight);
-      float fall = smoothstep(0.25, 1.05, length((uv - vec2(0.5, 0.56)) * vec2(1.25, 1.0)));
-      vec3 c = mix(LIGHT, EDGE, fall * 0.85);
-      // the haze comes quickly and the figure darkens early, so a whole body reads, not only
-      // what's pressed on the glass
-      c = mix(c, HAZE, 1.0 - exp(-ink * 3.2));
-      c = mix(c, INK, smoothstep(0.22, 0.95, ink));
-      c = mix(c, DEEP, smoothstep(0.8, 1.9, ink));
-      // the frost itself: a fine grain that stays put as the shadows pass behind it
-      c *= 1.0 + (noise(floor(gl_FragCoord.xy / uRatio) * 1.37 + 3.1) - 0.5) * 0.022;
-      // a triangular dither of two noises, so the long soft gradients don't band into steps
-      colour = vec4(c + (noise(gl_FragCoord.xy) + noise(gl_FragCoord.xy + vec2(17.0, 59.0)) - 1.0) / 255.0, uTrail);
+      colour = finish(ink);
+    }`;
+  // first pass: the bodies alone (every part but the soles), each walker in a channel of its
+  // own, on a small grid. Their shadows are all blur, never sharper than the frost (a few px
+  // even on the glass), so a grid a third of the window's size, smoothly stretched back,
+  // shows them whole for a ninth of the work, and a thirty-sixth of a Retina screen's
+  const BODIES = COMMON + `
+    void main(){
+      vec2 p = vec2(gl_FragCoord.x, uHeight - gl_FragCoord.y) / uRatio;
+      p = uMid + (p - uMid) / uZoom;
+      vec4 bodies = vec4(0.0);
+      for (int i = 0; i < WALKERS; i++){
+        vec4 box = uBox[i];
+        if (uSize[i] <= 0.0 || p.x < box.x || p.y < box.y || p.x > box.z || p.y > box.w) continue;
+        float body = 0.0;
+        for (int l = 0; l < LIMBS; l++){
+          int at = (i * LIMBS + l) * 3;
+          body += pow(max(limb(p, uLimb[at], uLimb[at + 1], uLimb[at + 2]), 0.0), JOIN);
+        }
+        for (int l = 0; l < 2; l++){
+          int at = (i * 2 + l) * 4;
+          body += pow(max(leg(p, uLeg[at], uLeg[at + 1], uLeg[at + 2], uLeg[at + 3]), 0.0), JOIN);
+        }
+        bodies[i] = body;
+      }
+      colour = bodies;
+    }`;
+  // second pass, at the screen's own pixels: what has to be sharp, the soles pressed on the
+  // glass, the light and the grain, with the bodies from the small grid joined to them as
+  // before (the same soft union, per walker)
+  const FINAL = COMMON + `
+    uniform sampler2D uBodies;
+    uniform vec2 uCanvas;
+    void main(){
+      vec2 p = vec2(gl_FragCoord.x, uHeight - gl_FragCoord.y) / uRatio;
+      p = uMid + (p - uMid) / uZoom;
+      vec4 bodies = texture(uBodies, gl_FragCoord.xy / uCanvas);
+      float ink = 0.0;
+      for (int i = 0; i < WALKERS; i++){
+        if (uSize[i] <= 0.0) continue;
+        float body = max(bodies[i], 0.0);
+        vec4 box = uBox[i];
+        if (p.x >= box.x && p.y >= box.y && p.x <= box.z && p.y <= box.w){
+          for (int l = 0; l < 2; l++) body += pow(max(sole(p, uFoot[i * 2 + l], uRaised[i * 2 + l], uSize[i]), 0.0), JOIN);
+        }
+        ink += pow(body, 1.0 / JOIN) * uFade[i];
+      }
+      colour = finish(ink);
     }`;
 
   function compile(type, source){
@@ -1943,17 +1999,37 @@
     gl.compileShader(shader);
     return shader;
   }
-  const program = gl.createProgram();
-  gl.attachShader(program, compile(gl.VERTEX_SHADER, VERTEX));
-  gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAGMENT));
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
-  gl.useProgram(program);
+  function link(fragment){
+    const program = gl.createProgram();
+    gl.attachShader(program, compile(gl.VERTEX_SHADER, VERTEX));
+    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fragment));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+    const at = name => gl.getUniformLocation(program, name);
+    return { program:program, limb:at('uLimb'), leg:at('uLeg'), foot:at('uFoot'), raised:at('uRaised'), box:at('uBox'),
+      size:at('uSize'), height:at('uHeight'), ratio:at('uRatio'), mid:at('uMid'), zoom:at('uZoom'), ink:at('uInk'),
+      trail:at('uTrail'), fade:at('uFade'), bodies:at('uBodies'), canvas:at('uCanvas') };
+  }
+  // two passes where the bodies can be drawn small into a half-float grid (2026-12-20: the one
+  // full-size pass cost an M2 ~64ms a frame on a Retina screen, ~23fps); else the one pass
+  const SMALL = 3;                // the bodies' grid: one point to SMALL CSS px each way
+  const twoPass = WALKERS <= 4 && !!gl.getExtension('EXT_color_buffer_float');
+  const bodiesP = twoPass && link(BODIES), finalP = twoPass && link(FINAL);
+  const oneP = (bodiesP && finalP) ? null : link(FRAGMENT);
+  if (!oneP && !(bodiesP && finalP)) return;
+  const grid = { tex:null, fbo:null, w:0, h:0 };
+  if (!oneP){
+    grid.tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, grid.tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    grid.fbo = gl.createFramebuffer();
+  }
   gl.bindVertexArray(gl.createVertexArray());
-  const at = name => gl.getUniformLocation(program, name);
-  const u = { limb:at('uLimb'), leg:at('uLeg'), foot:at('uFoot'), raised:at('uRaised'), box:at('uBox'), size:at('uSize'), height:at('uHeight'), ratio:at('uRatio'), mid:at('uMid'), zoom:at('uZoom'), ink:at('uInk'), trail:at('uTrail'), fade:at('uFade') };
   // each frame laid over the last by its own share (uTrail), the rest the last frame showing
-  gl.enable(gl.BLEND);
+  // (only the picture blends: the grid is drawn fresh each time)
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   let sharp = true;               // the next frame drawn whole: the first, and after a resize
   // how much of the glass shows and how dark its shadows are: Home scroll sets these
@@ -1966,13 +2042,31 @@
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(innerWidth * ratio);
     canvas.height = Math.round(innerHeight * ratio);
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.uniform1f(u.height, canvas.height);
-    gl.uniform1f(u.ratio, ratio);
-    gl.uniform2f(u.mid, innerWidth / 2, innerHeight / 2);
+    const look = function(u, w, h, r){
+      gl.useProgram(u.program);
+      gl.uniform1f(u.height, h);
+      gl.uniform1f(u.ratio, r);
+      gl.uniform2f(u.mid, innerWidth / 2, innerHeight / 2);
+      if (u.canvas) gl.uniform2f(u.canvas, w, h);
+      if (u.bodies) gl.uniform1i(u.bodies, 0);
+    };
+    if (oneP) look(oneP, canvas.width, canvas.height, ratio);
+    else {
+      grid.w = Math.max(1, Math.ceil(innerWidth / SMALL));
+      grid.h = Math.max(1, Math.ceil(innerHeight / SMALL));
+      gl.bindTexture(gl.TEXTURE_2D, grid.tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, grid.w, grid.h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, grid.fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, grid.tex, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      // the grid's own scale: its points to a CSS px, each way
+      look(bodiesP, grid.w, grid.h, grid.w / innerWidth);
+      look(finalP, canvas.width, canvas.height, ratio);
+    }
     strip = null;
     sharp = true;
   }
+
 
   const between = (a, b) => a + Math.random() * (b - a);
   const smooth = t => t * t * (3 - 2 * t);
@@ -2168,28 +2262,81 @@
   // the blur: each frame over the last by 1 - e^(-dt / 14ms), so it's the same at any rate;
   // short, only a trace, so what moves smears softly rather than beading into copies of itself
   function paint(dt){
-    gl.uniform1f(u.trail, sharp || !dt ? 1 : 1 - Math.exp(-dt / 14));
+    const trail = sharp || !dt ? 1 : 1 - Math.exp(-dt / 14);
     sharp = false;
-    gl.uniform4fv(u.limb, limbs);
-    gl.uniform4fv(u.leg, legs);
-    gl.uniform4fv(u.foot, soles);
-    gl.uniform4fv(u.raised, raised);
-    gl.uniform4fv(u.box, boxes);
-    gl.uniform1fv(u.size, sizes);
-    gl.uniform1fv(u.fade, fades);
-    gl.uniform1f(u.zoom, canvas.view.zoom);
-    gl.uniform1f(u.ink, canvas.view.ink);
+    const ink = canvas.view.ink;
+    if (oneP){
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      send(oneP, true, true);
+      gl.uniform1f(oneP.trail, trail);
+      gl.uniform1f(oneP.ink, ink);
+      gl.enable(gl.BLEND);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      return;
+    }
+    // the bodies, small, fresh
+    send(bodiesP, true, false);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, grid.fbo);
+    gl.viewport(0, 0, grid.w, grid.h);
+    gl.disable(gl.BLEND);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // the picture, at the screen's pixels, over the last frame by its share
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    send(finalP, false, true);
+    gl.uniform1f(finalP.trail, trail);
+    gl.uniform1f(finalP.ink, ink);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, grid.tex);
+    gl.enable(gl.BLEND);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
+  // the walkers as they are now, to a program: the bodies' parts and/or the soles
+  function send(u, body, feet){
+    gl.useProgram(u.program);
+    if (body){ gl.uniform4fv(u.limb, limbs); gl.uniform4fv(u.leg, legs); }
+    if (feet){ gl.uniform4fv(u.foot, soles); gl.uniform4fv(u.raised, raised); gl.uniform1fv(u.fade, fades); }
+    gl.uniform4fv(u.box, boxes);
+    gl.uniform1fv(u.size, sizes);
+    gl.uniform1f(u.zoom, canvas.view.zoom);
+  }
+
 
   // header letters over a shadow go white: the green of what's just been drawn tells,
-  // red having next to none. Only worth reading while a shadow reaches the header
+  // red having next to none. Only worth reading while a shadow reaches the header. The read
+  // doesn't wait for the picture (that stalled the page 15-100ms a time): it's queued behind
+  // the frame into a buffer on the GPU, and the letters are set a frame or two later, when
+  // it's in (collect)
   const header = document.querySelector('header');
+  let pbo = null, fence = null, asked = null;
   function tint(){
+    if (fence) return;                 // one read at a time
     const ratio = canvas.width / innerWidth;
     const w = canvas.width, h = Math.min(canvas.height, Math.ceil(header.getBoundingClientRect().bottom * ratio));
-    strip = strip || new Uint8Array(w * h * 4);
-    gl.readPixels(0, canvas.height - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, strip);
+    if (h <= 0) return;
+    pbo = pbo || gl.createBuffer();
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo);
+    if (!strip || strip.length !== w * h * 4){
+      strip = new Uint8Array(w * h * 4);
+      gl.bufferData(gl.PIXEL_PACK_BUFFER, strip.length, gl.STREAM_READ);
+    }
+    gl.readPixels(0, canvas.height - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    asked = { w:w, h:h, ratio:ratio };
+  }
+  function collect(){
+    if (!fence) return false;
+    const state = gl.clientWaitSync(fence, 0, 0);
+    if (state === gl.TIMEOUT_EXPIRED) return false;
+    gl.deleteSync(fence);
+    fence = null;
+    if (state === gl.WAIT_FAILED || !strip || strip.length !== asked.w * asked.h * 4) return false;
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo);
+    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, strip);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    const w = asked.w, h = asked.h, ratio = asked.ratio;
     let letters = header.querySelectorAll('.home-ch, #bkk-time > [aria-hidden], .time-badge .dot');
     if (letters.length < 2) letters = header.querySelectorAll('.home-name, .home-nav, #bkk-time, .time-badge .dot');
     letters.forEach(function(el){
@@ -2202,7 +2349,10 @@
         el.style[el.classList.contains('dot') ? 'backgroundColor' : 'color'] = el._over ? '#fff' : '';
       }
     });
+    return true;
   }
+  // a still frame's read (reduced motion): looked for each frame till it's in
+  function settle(left){ if (!collect() && fence && left > 0) requestAnimationFrame(function(){ settle(left - 1); }); }
 
   fit();
   const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2211,7 +2361,7 @@
   for (let i = 0; i < WALKERS; i++) walkers.push(walk(begun + i * between(1200, 1900)));
   if (calm){
     // the middle of the walk, whichever line it is
-    const still = () => { walkers.forEach(function(w, i){ place(w, i, w.from + w.length / 2 / w.px / w.stride * w.cycle * 1000); }); paint(); tint(); };
+    const still = () => { walkers.forEach(function(w, i){ place(w, i, w.from + w.length / 2 / w.px / w.stride * w.cycle * 1000); }); paint(); tint(); settle(60); };
     still();
     window.addEventListener('resize', function(){ fit(); still(); });
     return;
@@ -2246,9 +2396,10 @@
       if (w.zoom < z * 0.7 && !seen(i, z)){ sizes[i] = 0; walkers[i] = walk(clock + between(200, 1600)); }
     });
     paint(passed);
+    collect();
     if (++tick % 3) return;
-    // the header's up out of sight (Home scroll): reading the glass back stalls a frame, so
-    // not then; once more after it's down, to put the letters right
+    // the header's up out of sight (Home scroll): no need to read the glass then; once more
+    // after it's down, to put the letters right
     if (html.classList.contains('home-scrolled')){ reached = true; return; }
     const reach = header.getBoundingClientRect().bottom;
     const near = walkers.some((w, i) => sizes[i] > 0 && boxes[i * 4 + 1] < reach);

@@ -635,6 +635,13 @@
   /* PLAYGROUND, a size down, its capitals topping out level with everything
      else on the line */
   .home-nav.home-playground{ font-size:2rem; margin-top:0.2rem; }
+  /* the logo in the name's place (2026-12-20): the full lockup, the VC mark as tall as WORK's
+     capitals, its top level with theirs and its foot on their baseline; the name inside is
+     in the logo's own Jost. Each piece (V, C, every letter) is a .home-ch path drawn in
+     currentColor, so each goes white over a walker's shadow by itself, as the letters do,
+     and goes up out of the mask with them (an SVG piece's -115% is of the logo's height) */
+  .home-logo{ display:block; margin-top:var(--logo-top, 0.45rem); line-height:0; }
+  .home-logo-art{ display:block; height:var(--logo-h, 2.2rem); width:auto; fill:currentColor; overflow:visible; }
   /* hovered, a link keeps its colour: the decrypt (main.js) is the only
      change; keyboard focus keeps the browser's own outline */
   /* one letter of a link, its width set by main.js so a churning glyph can't
