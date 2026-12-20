@@ -128,8 +128,9 @@ markup, so a shared change has to be made in every file.
   home is just the time and the lockup. Inner pages are only reachable by URL
   until a menu returns, so ask before adding one.
 - **Header** (home): one line, in order: `.home-name.home-logo`, the logo (since 2026-12-20, in place of
-  the plain-text VUTHY CHEAM): the lockup inlined as SVG, its VC mark as tall as WORK's capitals
-  (2.2rem; top 17px, foot on their baseline, measured), every piece (V, C, each letter) a
+  the plain-text VUTHY CHEAM): the VC mark alone inlined as SVG (the owner had the name beside it
+  removed; aria-label keeps "Vuthy Cheam"), as tall as WORK's capitals
+  (2.2rem; top 17px, foot on their baseline, measured), each piece (V, C) a
   `.home-ch` path in currentColor, so each goes white over a walker's shadow and up out of the
   mask on scroll like the letters; the header scramble skips it (`:not(.home-logo)`) · `.home-work`
   "WORK," (link to lab.html; Space Grotesk 500 3rem) · `.home-playground` "PLAYGROUND," (link to
