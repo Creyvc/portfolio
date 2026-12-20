@@ -2980,7 +2980,6 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   const stage = document.querySelector('.home-stage');
   const steps = document.querySelector('.home-steps');
   const header = document.querySelector('header');
-  const cue = document.querySelector('.home-scroll');
   const quote = document.querySelector('.home-quote');
   if (!stage || !steps || !header) return;
   const html = document.documentElement;
@@ -2988,7 +2987,6 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   // each step at the same distance down the page as ever, now that the page (.home-stage, 270vh)
   // runs on past the quote: these are of the way down it
   const HEAD = 0.089;                  // of the way down, the header's gone by
-  const CUE = 0.036;                   // and the scroll cue, sooner
   const SMALLEST = 0.12;               // how big the glass shows, all the way down
   const FADE_FROM = 0.225, FADE_TO = 0.45; // of the way down, the shadows fade out between
   const QUOTE_FROM = 0.51, QUOTE_TO = 0.675; // and, a little further on, the quote comes up between,
@@ -3007,7 +3005,6 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   function apply(){
     html.classList.toggle('home-scrolled', shown > 0);
     header.style.setProperty('--up', ease(clamp01(shown / HEAD)).toFixed(4));
-    if (cue) cue.style.setProperty('--cue', ease(clamp01(shown / CUE)).toFixed(4));
     if (quote) quote.style.setProperty('--q', ease(clamp01((shown - QUOTE_FROM) / (QUOTE_TO - QUOTE_FROM))).toFixed(4));
     if (!steps.view) return;
     // zooming out evenly to the eye: the size falls away geometrically

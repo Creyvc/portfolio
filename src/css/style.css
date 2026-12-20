@@ -702,44 +702,6 @@
     display:block;
     transform:translateY(calc((1 - clamp(0, var(--q, 0) * 1.6 - var(--i) * 0.3, 1)) * 115%));
   }
-  /* the scroll cue: SCROLL over a hairline a dash keeps running down, at the foot of the window over
-     the walkers; it comes up into its mask a beat after the page opens, and goes down out of
-     it with the first of the scroll (main.js sets --cue, 0 to 1) */
-  .home-scroll{
-    position:fixed; left:50%; bottom:1.25rem; z-index:3;
-    transform:translateX(-50%);
-    overflow:hidden;
-    pointer-events:none;
-    font-family:var(--sans); font-size:0.8125rem; font-weight:500; letter-spacing:0.03em; text-transform:uppercase;
-    color:var(--ink);
-  }
-  .home-scroll-in{
-    display:flex; flex-direction:column; align-items:center; gap:0.5rem;
-    transform:translateY(calc(var(--cue, 0) * 110%));
-    transition:transform 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.2s;
-  }
-  html.home-scrolled .home-scroll-in{ transition:none; }
-  .home-scroll-line{
-    position:relative;
-    width:1px; height:2.5rem;
-    overflow:hidden;
-    background:rgba(23, 24, 28, 0.15);
-  }
-  .home-scroll-line::after{
-    content:''; position:absolute; left:0; top:0;
-    width:100%; height:45%;
-    background:currentColor;
-    transform:translateY(-100%);
-    animation:home-dash 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
-  }
-  @keyframes home-dash{
-    0%{ transform:translateY(-100%); }
-    70%, 100%{ transform:translateY(225%); }
-  }
-  @media (prefers-reduced-motion: reduce){
-    .home-scroll-line::after{ animation:none; transform:none; }
-    .home-scroll-in{ transition:none; }
-  }
   html.home-scrolled .home-name,
   html.home-scrolled .home-nav,
   html.home-scrolled .time-badge{ clip-path:inset(0 -0.1em -0.15em -0.1em); pointer-events:none; }
