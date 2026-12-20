@@ -609,6 +609,17 @@
   /* No page transition: changing page is an instant cut (the owner removed the
      View Transitions slide on 2026-11-05). */
 
+  /* ===== Preloader (home, main.js "Preloader") =====
+     after yannickgregoire.nl's: black, the header's letters slide up into its foot in white, the
+     black slides up off the window (the letters turn ink as it passes), then the letters grow into
+     an even row of tall letters, all the same size, and squash back into the header. html.preload
+     (set in the head) is the black before the body renders; main.js swaps it for .preload-canvas and
+     html.preloading, and hands over to the real header at the end. */
+  html.preload::before{ content:''; position:fixed; inset:0; z-index:100000; background:#000; }
+  html.preload header,
+  html.preloading header{ visibility:hidden; }
+  .preload-canvas{ position:fixed; inset:0; z-index:100000; width:100%; height:100%; display:block; pointer-events:auto; }
+
   header a{ color:var(--ink); text-decoration:none; }
   /* the line runs name, WORK, PLAYGROUND, JOURNEY, ABOUT, CONTACT, time: the
      name pinned top left and the time top right, and everything between spread

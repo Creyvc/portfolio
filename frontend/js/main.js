@@ -2452,7 +2452,8 @@
     const passed = Math.min(now - last, 100);
     last = now;
     // hidden, or home panned away to another room ("Space"): they wait
-    if (html.classList.contains('steps-off') || html.classList.contains('away')) return;
+    // (and while the preloader's letters grow over the black, html.preload-hold)
+    if (html.classList.contains('steps-off') || html.classList.contains('away') || html.classList.contains('preload-hold')) return;
     clock += passed;
     // one who set off across glass zoomed further out than it now shows has far to go, out of
     // sight: once out of sight, start again, across the glass as it shows now
@@ -3377,3 +3378,222 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   }, true);
 })();
 
+
+/* Preloader (home): after yannickgregoire.nl's opening, without its ASCII portrait and in this
+   site's own fonts. The window opens black (html.preload, from the head); once the fonts are in,
+   every letter of the header (the logo's V and C, the words, the time), at about text size, slides
+   up into the window's foot from below it, left to right, as one even row across the window, in
+   white. Then the black slides up off the window, showing the walkers already on their way, the
+   row turning to ink as the black's edge passes it. Then, over the page, each letter grows up from
+   the foot, left to right, to the window's full height, every letter the same width and the same
+   full height, a gap between the words, so each word reads; then each squashes back into its own
+   place and size in the header, and the real header takes over. It's all drawn on one canvas,
+   every frame, so the letters stay sharp at any size and nothing has to be rasterised big at the
+   start (copies scaled by CSS stuttered): white where the black still is, ink where the page
+   shows. The walkers wait under the black. Only on a fresh visit: the head script leaves html.preload off on the way back from another
+   page, straight into a room, and with reduced motion. Input waits till it's over. */
+(function(){
+  const html = document.documentElement;
+  const header = document.querySelector('body.home header');
+  if (!header || !html.classList.contains('preload')) return;
+  const HOLD_MS = 250;                          // bare black, before the first letter comes in
+  const SLIDE_MS = 700, SLIDE_SPREAD_MS = 360;  // each letter's slide up into view, easing in and out; first to last
+  const START_H = 2.1;                          // its height as it slides in, in slot widths
+  // each step starts before the last one has settled, so it reads as one motion, not pieces
+  // (the owner's ask): the black lifts as the row's last letters land, the letters grow as the
+  // black clears the top, and they squash down as the last of them reaches full height
+  const LIFT_AT = 0.75, LIFT_MS = 720;          // the black slides up off the window, from 3/4 into the last letter's slide
+  const GROW_AT = 0.55;                         // the letters grow from this far into the lift
+  const GROW_MS = 500, GROW_SPREAD_MS = 280;    // each letter's rise (unhurried, the owner's ask); first to last letter
+  const SQUASH_AT = 0.85;                       // they squash from this far into the last letter's rise
+  const SQUASH_MS = 670, SQUASH_SPREAD_MS = 260;
+  const PAD = 16;                               // the row's margin, the header's own 1rem
+  const FILL = 0.84;                            // of its slot a letter fills, the rest is spacing
+  const FONT_WAIT_MS = 2500;
+  const INK = getComputedStyle(html).getPropertyValue('--ink').trim() || '#17181C';
+  const V = new Path2D('M0 0H50V100Z');
+  const C = new Path2D('M50 0A50 50 0 0 0 50 100V69A19 19 0 0 1 50 31Z');
+  const t0 = performance.now();
+
+  const canvas = document.createElement('canvas');
+  canvas.className = 'preload-canvas';
+  canvas.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  let W = innerWidth, H = innerHeight;
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, H);
+  html.classList.add('preloading');
+  html.classList.remove('preload');
+
+  // nothing scrolls or clicks through while it plays
+  function hold(e){ e.preventDefault(); }
+  const KEYS = [' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End'];
+  function holdKeys(e){ if (KEYS.indexOf(e.key) >= 0) e.preventDefault(); }
+  addEventListener('wheel', hold, { passive:false });
+  addEventListener('touchmove', hold, { passive:false });
+  addEventListener('keydown', holdKeys);
+  function finish(){
+    html.classList.remove('preloading', 'preload-hold');
+    canvas.remove();
+    removeEventListener('wheel', hold);
+    removeEventListener('touchmove', hold);
+    removeEventListener('keydown', holdKeys);
+  }
+
+  const wait = ms => new Promise(done => setTimeout(done, ms));
+  const frame = () => new Promise(done => requestAnimationFrame(() => done()));
+  const fonts = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+  Promise.race([fonts, wait(FONT_WAIT_MS)])
+    .then(function(){
+      // a reload keeps the scroll, but the header is only whole at the top
+      if (scrollY) scrollTo(0, 0);
+      return frame().then(frame);
+    })
+    .then(function(){ return wait(Math.max(0, HOLD_MS - (performance.now() - t0))); })
+    .then(play)
+    .catch(finish);
+
+  // the header as letters, in order, each with where and how it sits there (pen at x, baseline y;
+  // its ink from left/up to right/down of the pen) and how to draw it; null marks a gap between words
+  function letters(){
+    const out = [];
+    const range = document.createRange();
+    let item = null;
+    function gap(){ if (out.length && out[out.length - 1] !== null) out.push(null); }
+    header.querySelectorAll('.home-logo .home-ch').forEach(function(piece){
+      const r = piece.getBoundingClientRect();
+      const shape = piece.classList.contains('logo-v') ? V : C;
+      out.push({ x:r.left, y:r.bottom, left:0, right:r.width, up:r.height, down:0,
+        draw:function(){ ctx.save(); ctx.translate(0, -r.height); ctx.scale(r.width / 50, r.height / 100); ctx.fill(shape); ctx.restore(); } });
+    });
+    const walker = document.createTreeWalker(header, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()){
+      const el = node.parentElement;
+      if (el.closest('.sr-only, .home-logo')) continue;
+      const own = el.closest('header > *');
+      if (own !== item){ gap(); item = own; }
+      const cs = getComputedStyle(el);
+      const font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+      const upper = cs.textTransform === 'uppercase';
+      const clock = !!el.closest('#bkk-time');
+      for (let i = 0; i < node.data.length; i++){
+        const ch = upper ? node.data[i].toUpperCase() : node.data[i];
+        if (!ch.trim()){ gap(); continue; }
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        const r = range.getClientRects()[0];
+        if (!r || !r.width) continue;
+        ctx.font = font;
+        const m = ctx.measureText(ch);
+        const H_ = ctx.measureText('H');
+        const letter = {
+          // punctuation keeps its own shape, sized and set on the line as a capital would be, so a
+          // comma stays a comma and a colon a colon; letters and digits all fill the same box
+          punct:!/[A-Za-z0-9]/.test(ch),
+          capUp:H_.actualBoundingBoxAscent, capW:H_.actualBoundingBoxLeft + H_.actualBoundingBoxRight,
+          x:r.left, y:r.top + m.fontBoundingBoxAscent,
+          left:m.actualBoundingBoxLeft, right:m.actualBoundingBoxRight,
+          up:m.actualBoundingBoxAscent, down:m.actualBoundingBoxDescent,
+          // the time's letters are read as they're drawn, so it never falls behind the clock
+          draw:function(){ ctx.font = font; ctx.fillText(clock ? (upper ? el.textContent.toUpperCase() : el.textContent) : ch, 0, 0); }
+        };
+        if (letter.left + letter.right < 0.5) letter.right = letter.left + 0.5;
+        if (letter.up + letter.down < 0.5) letter.up = 0.5;
+        out.push(letter);
+      }
+    }
+    if (out[out.length - 1] === null) out.pop();
+    return out;
+  }
+
+  const easeInOutSine = t => (1 - Math.cos(Math.PI * t)) / 2;  // the gentlest in-out: the grow
+  const easeInOut3 = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const clamp = t => t < 0 ? 0 : t > 1 ? 1 : t;
+  const mix = (a, b, t) => a + (b - a) * t;
+
+  function play(){
+    const row = letters();
+    const all = row.filter(Boolean);
+    if (!all.length){ finish(); return; }
+    // the row: every letter in a slot of the same width, its ink filling the slot's middle and
+    // the window's height bar the margin; the gaps between words are slots too
+    const slot = (W - 2 * PAD) / row.length;
+    row.forEach(function(l, i){
+      if (!l) return;
+      l.k = i / (row.length - 1 || 1);
+      if (l.punct){
+        // a capital's width and height, its ink in the slot's middle, on the row's line
+        l.sx = slot * FILL / l.capW;
+        l.ref = l.capUp;
+        l.foot = 0;
+        l.tx = PAD + (i + 0.5) * slot - (l.right - l.left) / 2 * l.sx;
+      } else {
+        // its ink filling the slot's middle and the row's height
+        l.sx = slot * FILL / (l.left + l.right);
+        l.ref = l.up + l.down;
+        l.foot = l.down;
+        l.tx = PAD + i * slot + slot * (1 - FILL) / 2 + l.left * l.sx;
+      }
+    });
+    const liftFrom = SLIDE_SPREAD_MS + SLIDE_MS * LIFT_AT;
+    const growFrom = liftFrom + LIFT_MS * GROW_AT;
+    const squashFrom = growFrom + GROW_SPREAD_MS + GROW_MS * SQUASH_AT;
+    const small = slot * START_H;           // a letter's ink height as it slides in
+    const end = squashFrom + SQUASH_SPREAD_MS + SQUASH_MS;
+    html.classList.add('preload-hold');
+    let released = false;
+    const start = performance.now();
+
+    function place(l, t){
+      // sliding up into the window's foot at about text size, growing from there to the window's
+      // height, its foot standing still, then down into the header
+      const slide = easeInOut3(clamp((t - l.k * SLIDE_SPREAD_MS) / SLIDE_MS));
+      const grow = easeInOutSine(clamp((t - growFrom - l.k * GROW_SPREAD_MS) / GROW_MS));
+      const down = easeInOut3(clamp((t - squashFrom - l.k * SQUASH_SPREAD_MS) / SQUASH_MS));
+      let sx = l.sx, sy = mix(small, H - 2 * PAD, grow) / l.ref;
+      let x = l.tx, y = H - PAD - l.foot * sy + (1 - slide) * (small + PAD + 8);
+      x = mix(x, l.x, down); y = mix(y, l.y, down);
+      sx = mix(sx, 1, down); sy = mix(sy, 1, down);
+      return [x, y, sx, sy];
+    }
+    function paint(t, edge){
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = '#000';
+      if (edge > 0) ctx.fillRect(0, 0, W, edge);
+      const at = all.map(l => place(l, t));
+      // white where the black is, ink below its edge, where the page shows
+      [['#fff', 0, edge], [INK, edge, H]].forEach(function(pass){
+        if (pass[2] - pass[1] <= 0) return;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, pass[1], W, pass[2] - pass[1]);
+        ctx.clip();
+        ctx.fillStyle = pass[0];
+        all.forEach(function(l, i){
+          const p = at[i];
+          if (p[3] < 0.001) return;
+          ctx.setTransform(dpr * p[2], 0, 0, dpr * p[3], dpr * p[0], dpr * p[1]);
+          l.draw();
+        });
+        ctx.restore();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      });
+    }
+    (function tick(now){
+      const t = now - start;
+      // the walkers start again under the black just before it lifts, so they're on their way when shown
+      if (!released && t >= liftFrom - 150){ released = true; html.classList.remove('preload-hold'); }
+      // cubic, not quartic: the quartic's long still ends made each step stop before the next
+      const lift = easeInOut3(clamp((t - liftFrom) / LIFT_MS));
+      paint(t, H * (1 - lift));
+      if (t < end) requestAnimationFrame(tick);
+      else finish();
+    })(start);
+  }
+})();

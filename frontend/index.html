@@ -36,7 +36,7 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite","name":"Vuthy Cheam","url":"https://vuthycheam.com/"}
 </script>
-<link rel="stylesheet" href="css/style.css?v=336">
+<link rel="stylesheet" href="css/style.css?v=340">
 <link rel="prefetch" href="contact.html">
 <script>
 /* Arrived from another page of the site: mark <html> BEFORE the body renders so
@@ -67,6 +67,18 @@
     sessionStorage.removeItem('viewBack');
   } catch(e){ return; }
   document.documentElement.className += ' view-all view-back';
+})();
+</script>
+<script>
+/* A fresh visit opens on the preloader (main.js, "Preloader"): black before the body renders, the
+   header hidden. Not on the way back from another page, straight into a room (#journey), or with
+   reduced motion. If main.js never takes over, the black lifts by itself after 6s. */
+(function(){
+  var h = document.documentElement;
+  if (/(^| )(pt-open|journey-out|view-back)( |$)/.test(h.className) || location.hash) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  h.className += ' preload';
+  setTimeout(function(){ h.classList.remove('preload'); }, 6000);
 })();
 </script>
 </head>
@@ -176,6 +188,6 @@
     </div>
   </section>
 
-  <script src="js/main.js?v=380"></script>
+  <script src="js/main.js?v=394"></script>
 </body>
 </html> 

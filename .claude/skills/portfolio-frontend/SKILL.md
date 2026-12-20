@@ -121,8 +121,20 @@ markup, so a shared change has to be made in every file.
   away; either way it glides over `PEEK_GLIDE` 0.18s (~0.8s to settle; 0.12 was too quick for the owner) (the owner asked not to have to go back to the top for it).
 - **No live 3D on home**: a live three.js astronaut replaced home's walkers on 2026-11-16 and
   was removed by the owner the same day; three.js is not vendored any more.
-- **No preloader** (since 2026-11-16, the owner's call): home opens straight onto the page.
-  Before that, in turn: a ning-h.com-style count (black, then white), a black wind-up robot
+- **Preloader** (home, 2026-12-20, the owner asked for yannickgregoire.nl's, without its ASCII
+  portrait and in this site's fonts; main.js "Preloader", style.css "Preloader"): a black page (a white
+  paper sheet was tried the same day; the owner went back to black; html.preload from the head, then one
+  .preload-canvas). Every header letter (the logo's V/C too), in white at text size, slides up into the
+  window's foot from below as one row (the owner wanted it to come in first, then start); the black
+  slides up off the window, showing the walkers, and each letter turns ink as its edge passes; then the letters grow
+  into ONE EVEN ROW across the window, every letter the same width and full height, a gap between
+  words (the owner: all the same size, so each word reads; punctuation keeps its shape, a capital's
+  size, on the line, or commas read as 9s), then squash into their header places and the real
+  header takes over (~3s; the owner asked for it faster than the first ~5.3s, then for one connected motion and a grow that is smooth, not too fast: 500ms a letter on a sine ease; the slide-in slower (700ms) and easing in and out, not shooting up and creeping to a stop, so each step now starts before the last one settles, with no pause at full height). Drawn on a canvas every frame: CSS-scaled copies stuttered (67ms
+  frames). The walkers wait (html.preload-hold) under the sheet. Fresh visits only: not with
+  pt-open / journey-out / view-back, a #room hash, or reduced motion. The scramble makes the links'
+  letters `.home-ch` too, so the logo's are `.home-logo .home-ch`. From 2026-11-16 until then there was none;
+  before that, in turn: a ning-h.com-style count (black, then white), a black wind-up robot
   (SVG, then Blender sprites), Blender-sprite astronauts, and a React Three Fiber 3D astronaut
   in deep space (with a standalone space.html and an r3f/ build). All removed by the owner,
   with their files (the Blender scripts too; Blender itself is still in ~/Applications). Ask
