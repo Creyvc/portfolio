@@ -113,7 +113,7 @@ markup, so a shared change has to be made in every file.
   the first ~9% of the scroll (`--up`, `html.home-scrolled`). Since 2026-12-20, anywhere further
   down, a scroll back up of 20px brings it back down the same way (`peek`, `html.home-peek`
   makes it clickable and lets the walkers' tint read again). A scroll down of 12px sends it
-  away (the owner asked not to have to go back to the top for it).
+  away; either way it glides over `PEEK_GLIDE` 0.18s (~0.8s to settle; 0.12 was too quick for the owner) (the owner asked not to have to go back to the top for it).
 - **No live 3D on home**: a live three.js astronaut replaced home's walkers on 2026-11-16 and
   was removed by the owner the same day; three.js is not vendored any more.
 - **No preloader** (since 2026-11-16, the owner's call): home opens straight onto the page.

@@ -3226,7 +3226,7 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   window.scrollTo(0, 0);
   // the header called back down: 0 not, 1 all the way. Asked for by a scroll up of PEEK_UP px
   // or more, put away by one down of PEEK_DOWN; it follows its target over PEEK_GLIDE
-  const PEEK_UP = 20, PEEK_DOWN = 12, PEEK_GLIDE = 0.12;
+  const PEEK_UP = 20, PEEK_DOWN = 12, PEEK_GLIDE = 0.18;
   let peek = 0, peekTo = 0, was = scrollY, upBy = 0, downBy = 0;
   function steer(){
     const d = scrollY - was;
