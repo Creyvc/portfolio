@@ -109,6 +109,11 @@ markup, so a shared change has to be made in every file.
   whole strip every third frame for the letters, and the logo's patch every frame. Never go back
   to a blocking `readPixels` into an array: it stalled the page 15–100ms a frame. In `sole()`, keep
   the cheap distance early-out first.
+- **Header on scroll** (home, main.js "Home scroll"): the header goes up out of its masks with
+  the first ~9% of the scroll (`--up`, `html.home-scrolled`). Since 2026-12-20, anywhere further
+  down, a scroll back up of 20px brings it back down the same way (`peek`, `html.home-peek`
+  makes it clickable and lets the walkers' tint read again). A scroll down of 12px sends it
+  away (the owner asked not to have to go back to the top for it).
 - **No live 3D on home**: a live three.js astronaut replaced home's walkers on 2026-11-16 and
   was removed by the owner the same day; three.js is not vendored any more.
 - **No preloader** (since 2026-11-16, the owner's call): home opens straight onto the page.

@@ -2468,9 +2468,9 @@
     });
     paint(passed);
     collect();
-    // the header's up out of sight (Home scroll): no need to read the glass then; once more
-    // after it's down, to put the letters and the logo right
-    if (html.classList.contains('home-scrolled')){ reached = true; return; }
+    // the header's up out of sight (Home scroll), and not called back down: no need to read the
+    // glass then; once more after it's down, to put the letters and the logo right
+    if (html.classList.contains('home-scrolled') && !html.classList.contains('home-peek')){ reached = true; return; }
     const reach = header.getBoundingClientRect().bottom;
     const near = walkers.some((w, i) => sizes[i] > 0 && boxes[i * 4 + 1] < reach);
     if (near || reached){             // and once more after, to put them back
@@ -3199,7 +3199,10 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
    middle, line by line through masks. All of it runs on one smoothed scroll, so it's always in
    step, either way, at any speed: scrolling back up, the glass zooms in and the header comes
    down with the last of it. With reduced motion it
-   follows the scroll exactly. A reload starts at the top. */
+   follows the scroll exactly. A reload starts at the top.
+   Anywhere down the page, a little scroll back up brings the header back down (the owner asked:
+   no going all the way to the top for it), through its masks as ever, and scrolling on down
+   sends it up again. */
 (function(){
   const stage = document.querySelector('.home-stage');
   const steps = document.querySelector('.home-steps');
@@ -3221,14 +3224,28 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   Array.prototype.forEach.call(header.children, function(item, i){ item.style.setProperty('--i', i); });
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   window.scrollTo(0, 0);
+  // the header called back down: 0 not, 1 all the way. Asked for by a scroll up of PEEK_UP px
+  // or more, put away by one down of PEEK_DOWN; it follows its target over PEEK_GLIDE
+  const PEEK_UP = 20, PEEK_DOWN = 12, PEEK_GLIDE = 0.12;
+  let peek = 0, peekTo = 0, was = scrollY, upBy = 0, downBy = 0;
+  function steer(){
+    const d = scrollY - was;
+    was = scrollY;
+    if (d < 0){ upBy -= d; downBy = 0; if (upBy >= PEEK_UP) peekTo = 1; }
+    else if (d > 0){ downBy += d; upBy = 0; if (downBy >= PEEK_DOWN) peekTo = 0; }
+    if (scrollY <= 0) peekTo = 0;      // at the top it's down anyway
+  }
   let shown = -1, raf = 0, last = 0;
   function aim(){
     const room = html.scrollHeight - innerHeight;
     return room > 0 ? clamp01(scrollY / room) : 0;
   }
   function apply(){
+    const up = ease(clamp01(shown / HEAD)) * (1 - ease(peek));
     html.classList.toggle('home-scrolled', shown > 0);
-    header.style.setProperty('--up', ease(clamp01(shown / HEAD)).toFixed(4));
+    // called back down far enough to use: clickable, and the walkers' tint reads for it again
+    html.classList.toggle('home-peek', shown > 0 && up < 0.5);
+    header.style.setProperty('--up', up.toFixed(4));
     if (quote) quote.style.setProperty('--q', ease(clamp01((shown - QUOTE_FROM) / (QUOTE_TO - QUOTE_FROM))).toFixed(4));
     if (!steps.view) return;
     // zooming out evenly to the eye: the size falls away geometrically
@@ -3245,11 +3262,16 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
       shown += (to - shown) * (1 - Math.exp(-dt / FOLLOW));
       if (Math.abs(to - shown) < 0.0002) shown = to;
     }
+    if (calm) peek = peekTo;
+    else {
+      peek += (peekTo - peek) * (1 - Math.exp(-dt / PEEK_GLIDE));
+      if (Math.abs(peekTo - peek) < 0.002) peek = peekTo;
+    }
     apply();
-    if (shown !== to) raf = requestAnimationFrame(tick);
+    if (shown !== to || peek !== peekTo) raf = requestAnimationFrame(tick);
     else last = 0;
   }
-  window.addEventListener('scroll', function(){ if (!raf) raf = requestAnimationFrame(tick); }, { passive:true });
+  window.addEventListener('scroll', function(){ steer(); if (!raf) raf = requestAnimationFrame(tick); }, { passive:true });
   tick();
 })();
 

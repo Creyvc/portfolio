@@ -720,6 +720,10 @@
   html.home-scrolled .home-name,
   html.home-scrolled .home-nav,
   html.home-scrolled .time-badge{ clip-path:inset(0 -0.1em -0.15em -0.1em); pointer-events:none; }
+  /* called back down by a scroll up (main.js Home scroll), it works again */
+  html.home-peek .home-name,
+  html.home-peek .home-nav,
+  html.home-peek .time-badge{ pointer-events:auto; }
   /* how far up, run by the scroll itself (main.js sets --up on the header, 0 to 1), each item
      a little behind the one before it (--i, left to right), so it's never out of step */
   html.home-scrolled header > *{ --k:clamp(0, var(--up, 0) * 1.6 - var(--i, 0) * 0.1, 1); }
