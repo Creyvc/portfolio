@@ -58,44 +58,43 @@ the settled state.
 
 ```
 portfolio/
-├── index.html               home: name, WORK, / PLAYGROUND, and links, About and Contact pop-ups
-├── journey.html             Journey
-├── playground.html          Playground: Sole Vault and GAir screens and motion
-├── lab.html                 Lab: academic and self-initiated projects
-├── contact.html             contact
-├── about.html               about (fallback for Who is)
-├── desktop-only.html        shown to mobile visitors
-├── favicon.ico  CNAME  robots.txt  sitemap.xml
+├── frontend/                    the website, everything a browser loads, published as is
+│   ├── index.html               home: name, WORK, / PLAYGROUND, and links, About and Contact pop-ups
+│   ├── journey.html             Journey
+│   ├── playground.html          Playground: Tokenz, Sole Vault and GAir screens and motion
+│   ├── lab.html                 Lab: academic and self-initiated projects
+│   ├── contact.html             contact
+│   ├── about.html               about (fallback for Who is)
+│   ├── desktop-only.html        shown to mobile visitors
+│   ├── favicon.ico  CNAME  robots.txt  sitemap.xml
+│   ├── css/style.css            all styling for the site
+│   ├── js/
+│   │   ├── main.js              all behaviour, one self-contained block per feature
+│   │   └── grainient.js         the Instagram box's animated gradient on contact (WebGL2)
+│   └── assets/
+│       ├── icons/               favicons and the VC logo
+│       ├── images/<page>/       images that belong to one page (about/avatar.png)
+│       └── projects/<project>/  one folder per project: gair, solevault, tokenz
+│           ├── logo.svg
+│           ├── images/          web-sized stills and posters
+│           ├── videos/          screen recordings and motion
+│           └── source/          full-size design exports (local only, git-ignored)
 │
-├── src/
-│   ├── css/style.css        all styling for the site
-│   └── js/
-│       ├── main.js          all behaviour, one self-contained block per feature
-│       └── grainient.js     the Instagram box's animated gradient on contact (WebGL2)
-├── assets/
-│   ├── icons/               favicons and the V logo
-│   ├── images/<page>/       images that belong to one page (about/avatar.png)
-│   └── projects/<project>/  one folder per project: gair, solevault, tokenz
-│       ├── logo.svg
-│       ├── images/          web-sized stills and posters
-│       ├── videos/          screen recordings and motion
-│       └── source/          full-size design exports (local only, git-ignored)
-│
-├── docs/                    notes, and the screenshots below
-├── scripts/organize.py      keeps this layout: checks, files strays, rewrites links
-├── .githooks/pre-commit     runs the organiser before every commit
-└── .github/workflows/       runs the same check on every push
+├── docs/                        notes, and the screenshots below
+├── scripts/organize.py          keeps this layout: checks, files strays, rewrites links
+├── .githooks/pre-commit         runs the organiser before every commit
+└── .github/workflows/           the same check on every push, and the deploy
 ```
 
-The served pages and the four files beside them stay at the repository root: GitHub Pages
-publishes from the root of the branch, so moving `index.html` would take the site down.
+`frontend/` is published as the site's top level, so `frontend/index.html` is
+`vuthycheam.com/`. The pages and the four files beside them stay at `frontend/`'s top level.
 
 ### Keeping it organised
 
 The layout above is enforced, not just described. `scripts/organize.py` holds the rules, and
 before every commit it:
 
-- **files strays**: a CSS or JS file goes to `src/`, a note to `docs/`, a picture inside a
+- **files strays**: a CSS or JS file goes to `frontend/css/` or `frontend/js/`, a note to `docs/`, a picture inside a
   project folder to its `images/` or `videos/`, and anything named `<project>-<name>`
   (e.g. `gair-boarding-pass.png`) into that project, wherever it was dropped;
 - **renames** to lowercase-with-hyphens (`Hero Shot.PNG` → `hero-shot.png`);
@@ -110,7 +109,7 @@ npm run setup        # once per fresh clone: turn on the pre-commit hook
 python3 scripts/organize.py move OLD NEW   # move a file and update every link to it
 ```
 
-To start a new project, make `assets/projects/<name>/`; from then on `<name>-…` files are
+To start a new project, make `frontend/assets/projects/<name>/`; from then on `<name>-…` files are
 filed there automatically.
 
 ## Installation
@@ -120,13 +119,13 @@ There is nothing to install. The site is plain files, so any static server will 
 ```bash
 git clone https://github.com/Creyvc/portfolio.git
 cd portfolio
-npm run dev          # or: python3 -m http.server 8000
+npm run dev          # or: python3 -m http.server 8000 --directory frontend
 ```
 
 Then open <http://localhost:8000>.
 
 `package.json` declares no dependencies — `npm install` is unnecessary, and the `dev` script
-is just a convenience wrapper around Python's built-in server. Opening `index.html` directly
+is just a convenience wrapper around Python's built-in server. Opening `frontend/index.html` directly
 from the filesystem mostly works too, though a server is preferable so relative paths and
 fonts resolve exactly as they do in production.
 
@@ -142,8 +141,9 @@ fonts resolve exactly as they do in production.
 
 ## Deployment
 
-Pushing to `main` publishes the site. GitHub Pages serves the repository root, and `CNAME`
-points it at `vuthycheam.com`.
+Pushing to `main` publishes the site: `.github/workflows/deploy.yml` uploads `frontend/` to
+GitHub Pages (the repository's Pages source is set to GitHub Actions), and the custom domain
+`vuthycheam.com` is set in the repository's Pages settings, with `frontend/CNAME` kept beside it.
 
 ---
 

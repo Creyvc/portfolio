@@ -1,6 +1,6 @@
 ---
 name: portfolio-frontend
-description: How the vuthycheam.com portfolio frontend is built — stack, page anatomy, the 3/33/67/97 grid, CSS/JS conventions, design vocabulary, and how to screenshot a change. Use when creating or editing anything in the root *.html pages, src/, or assets/.
+description: How the vuthycheam.com portfolio frontend is built — stack, page anatomy, the 3/33/67/97 grid, CSS/JS conventions, design vocabulary, and how to screenshot a change. Use when creating or editing anything in frontend/ (the *.html pages, css/, js/, assets/).
 ---
 
 # Portfolio frontend (vuthycheam.com)
@@ -17,14 +17,18 @@ description: How the vuthycheam.com portfolio frontend is built — stack, page 
 - **Desktop only.** Every page except `desktop-only.html` starts with an inline script
   that sends phones and tablets to `desktop-only.html` and lets crawlers through. Don't
   build mobile layouts; check changes at desktop sizes (1440×900 by default).
-- **Pushing `main` deploys.** GitHub Pages serves the repo root, and `CNAME` points it at
-  vuthycheam.com. Never push, and only commit when asked. The served pages must stay at
-  the repo root.
+- **Pushing `main` deploys.** Since 2026-12-20 the whole site is in `frontend/`, and
+  `.github/workflows/deploy.yml` publishes that folder as the site's top level (Pages source:
+  GitHub Actions; custom domain vuthycheam.com). Never push, and only commit when asked. The
+  served pages must stay at `frontend/`'s top level.
 - **Respect reduced motion.** Every animated system checks
   `prefers-reduced-motion: reduce` and falls back to the settled state. New motion must
   do the same.
 
 ## 2. How the site is built today
+
+Everything below is inside `frontend/` (the owner asked for one folder for the frontend,
+2026-12-20); the repo's top level holds only README, package.json, docs/, scripts/ and config.
 
 ```
 index.html            home: plain paper, header line (just the time; the name and the X/FPS/Y HUD were removed 2026-11-05),
@@ -38,9 +42,9 @@ lab.html              Lab: academic + self-initiated projects (the lockup's WORK
                       just the work list (.work-row, hover logo preview), centred
 contact.html          contact boxes rail
 desktop-only.html     mobile notice; self-contained inline <style>, loads nothing
-src/css/style.css     ALL styling (~880 lines)
-src/js/main.js        ALL behaviour (independent IIFEs)
-src/js/grainient.js   the owner's plain-JS port of React Bits' <Grainient /> (copied from
+css/style.css         ALL styling (~880 lines)
+js/main.js            ALL behaviour (independent IIFEs)
+js/grainient.js       the owner's plain-JS port of React Bits' <Grainient /> (copied from
                       ~/tokenz/frontend) plus one local, opt-in `wander` option (meandering
                       scroll heading and a roaming gradient angle, so colours go anywhere);
                       re-copying the original would drop it
@@ -58,9 +62,9 @@ scripts/organize.py   the folder rules; .githooks/pre-commit runs it before ever
                       .github/workflows/structure.yml on every push
 ```
 
-All pages sit at the repo root, one level only (2026-11-04 cleanup: src/work/, src/sections/,
+All pages sit at `frontend/`'s top level, one level only (2026-11-04 cleanup: src/work/, src/sections/,
 assets/videos/ and the unused images were deleted; they're in git history if needed). Keep it
-that way: a new page goes at the root, its media in assets/images/<page>/; a project's files go
+that way: a new page goes at frontend/'s top level, its media in assets/images/<page>/; a project's files go
 in assets/projects/<project>/{images,videos}/ and its logo is assets/projects/<project>/logo.svg.
 Names are lowercase-with-hyphens. Move files with `python3 scripts/organize.py move OLD NEW`,
 which rewrites every reference, and run `npm run check` before reporting a change done. The same day, dead code went too:
@@ -84,7 +88,8 @@ At the end of `<body>`: `main.js`, deferred on every page except `index.html`, w
 
 `?v=N` is a manual cache-buster, and every page uses the same number. Bump it on every
 page at once when a change has to reach visitors who have the old file cached. Paths
-are relative from the root: `src/css/`, `src/js/`, `assets/`.
+are relative from `frontend/`: `css/`, `js/`, `assets/` (organize.py takes repo paths,
+`frontend/assets/...`, and rewrites the pages' shorter ones).
 
 ## 3. Shared pieces and adding a page
 
@@ -136,7 +141,7 @@ markup, so a shared change has to be made in every file.
 - **Header** (home): one line, in order: `.home-name.home-logo`, the logo (since 2026-12-20, in place of
   the plain-text VUTHY CHEAM): the VC mark alone inlined as SVG (the owner had the name beside it
   removed; aria-label keeps "Vuthy Cheam"), as tall as WORK's capitals
-  (2.2rem; top 17px, foot on their baseline, measured), V and C each a
+  (2.125rem, 34px; top 18px, foot on their baseline, measured; 2.2rem stood 1px above them), V and C each a
   `.home-ch` span cut to shape by a CSS mask, so each goes up out of the mask on scroll like the
   letters. It goes white over a walker's shadow **pixel by pixel**, not as a whole (the owner asked
   that it always read, on dark too): "Home steps" lays a `.logo-light` canvas in each piece and
@@ -181,7 +186,7 @@ markup, so a shared change has to be made in every file.
   that there's no preloader; keep the head script consistent across pages.
 
 **Adding a page:** copy the closest existing page (`about.html`, `journey.html` or
-`lab.html`, all at the root) and keep its head as it is.
+`lab.html`, all in frontend/) and keep its head as it is.
 Change the title, description, canonical and `og:url`; fix relative paths if the depth
 changed; keep the header and deferred `main.js`; then ask the user how it should be linked (home has no menu
 right now). Page-specific JS goes in a new IIFE at the
@@ -211,7 +216,7 @@ Use these words with the user, and confirm a name before relying on one marked (
 
 ## 5. Styles and scripts
 
-**CSS** (`src/css/style.css`)
+**CSS** (`frontend/css/style.css`)
 - Tokens in `:root`: `--paper #FDFDFD`, `--ink #17181C`, `--accent #B4371F`, `--sans`
   (a monospace stack: ui-monospace, SF Mono, …; all body text is mono), `--header-h`.
   Use the tokens. These colours are written out directly by convention: grid rule
@@ -227,7 +232,7 @@ Use these words with the user, and confirm a name before relying on one marked (
   vertically) rather than centring them in a container.
 - Sizes are rem, with vh for anything that has to follow the grid rows.
 
-**JS** (`src/js/main.js`)
+**JS** (`frontend/js/main.js`)
 - One IIFE per feature: `(function(){ const el = document.getElementById('x'); if (!el) return; … })();`.
   Always guard, because the same file runs on every page.
 - Plain ES2015+ with no modules or imports. Use the Web Animations API (`el.animate`)
@@ -245,7 +250,7 @@ The user previews with VS Code Live Server, which can serve stale CSS, so hard-r
 before trusting what it shows. To check a change yourself:
 
 ```bash
-python3 -m http.server 8765 >/dev/null 2>&1 &     # from the repo root (npm run dev uses 8000)
+python3 -m http.server 8765 --directory frontend >/dev/null 2>&1 &   # from the repo root (npm run dev uses 8000)
 cd "$SCRATCH"                                      # playwright-cli writes .playwright-cli/ into the cwd; keep it out of the repo
 playwright-cli open http://localhost:8765/
 playwright-cli resize 1440 900

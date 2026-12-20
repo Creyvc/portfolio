@@ -651,8 +651,9 @@
   /* the logo in the name's place (2026-12-20): the VC mark alone, as tall as WORK's capitals,
      its top level with theirs and its foot on their baseline. V and C are .home-ch spans cut
      to shape by a mask (V a 50x100 triangle, C a half ring, 6 units apart), so they go up out
-     of the header's mask with the letters */
-  .home-logo{ display:flex; gap:calc(var(--logo-h, 2.2rem) * 0.06); height:var(--logo-h, 2.2rem); margin-top:var(--logo-top, 0.45rem); line-height:0; }
+     of the header's mask with the letters. 34px from 18px down, WORK's flat capitals exactly (measured;
+     2.2rem stood 1px above them) */
+  .home-logo{ display:flex; gap:calc(var(--logo-h, 2.125rem) * 0.06); height:var(--logo-h, 2.125rem); margin-top:var(--logo-top, 0.525rem); line-height:0; }
   .home-logo .home-ch{
     display:block; position:relative; height:100%; aspect-ratio:1 / 2;
     background:var(--ink);

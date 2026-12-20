@@ -22,4 +22,4 @@ tmp/
 
 # Raw design exports a project's videos are built from (full-size, local only). The site uses
 # the smaller copies in the project's images/ folder.
-assets/projects/*/source/
+frontend/assets/projects/*/source/

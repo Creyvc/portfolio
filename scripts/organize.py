@@ -6,7 +6,9 @@
                                              rewriting every page that points at it
     python3 scripts/organize.py move A B     move one file and rewrite every reference to it
 
-The layout (LAYOUT below) is the single source of truth. The pre-commit hook in .githooks/
+The layout (LAYOUT below) is the single source of truth. The site itself, everything a
+visitor's browser loads, lives in frontend/ (SITE_DIR), which .github/workflows/deploy.yml
+publishes to GitHub Pages as the site's top level. The pre-commit hook in .githooks/
 runs `fix --hook` before every commit, and .github/workflows/structure.yml runs `check` on
 every push, so nothing misplaced or broken reaches the live site.
 
@@ -21,26 +23,26 @@ from pathlib import PurePosixPath
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SITE = "vuthycheam.com"
+SITE_DIR = "frontend"   # published as the site's top level: frontend/index.html is vuthycheam.com/
 
 IMG = {"png", "jpg", "jpeg", "webp", "avif", "gif", "svg"}
 VID = {"mp4", "webm", "mov"}
 ICON = {"svg", "png", "ico"}
 
-# Files allowed at the top level. GitHub Pages serves the site from here, so the pages
-# and these files can never move.
-ROOT_FILES = {"CNAME", "robots.txt", "sitemap.xml", "favicon.ico", "README.md",
-              "package.json", ".gitignore"}
+# Files allowed at the repo's top level; the site's own files are all in frontend/.
+ROOT_FILES = {"README.md", "package.json", ".gitignore"}
 
 # path pattern -> what lives there. {page} = a lowercase folder name, {slug} = a project.
 LAYOUT = [
-    (r"[a-z0-9-]+\.html",                                    "a page (pages stay at the top level)"),
-    (r"src/css/[a-z0-9-]+\.css",                             "stylesheet"),
-    (r"src/js/[a-z0-9-]+\.js",                               "script"),
-    (r"assets/icons/[a-z0-9-]+\.(%s)" % "|".join(ICON),      "favicon / logo"),
-    (r"assets/images/[a-z0-9-]+/[a-z0-9.-]+\.(%s)" % "|".join(IMG), "image used by one page"),
-    (r"assets/projects/[a-z0-9-]+/logo\.(svg|png)",          "project logo"),
-    (r"assets/projects/[a-z0-9-]+/images/[a-z0-9.-]+\.(%s)" % "|".join(IMG), "project image"),
-    (r"assets/projects/[a-z0-9-]+/videos/[a-z0-9.-]+\.(%s)" % "|".join(VID), "project video"),
+    (r"frontend/[a-z0-9-]+\.html",                           "a page (pages stay at frontend/'s top level)"),
+    (r"frontend/(CNAME|robots\.txt|sitemap\.xml|favicon\.ico)", "file the site serves from its top level"),
+    (r"frontend/css/[a-z0-9-]+\.css",                        "stylesheet"),
+    (r"frontend/js/[a-z0-9-]+\.js",                          "script"),
+    (r"frontend/assets/icons/[a-z0-9-]+\.(%s)" % "|".join(ICON), "favicon / logo"),
+    (r"frontend/assets/images/[a-z0-9-]+/[a-z0-9.-]+\.(%s)" % "|".join(IMG), "image used by one page"),
+    (r"frontend/assets/projects/[a-z0-9-]+/logo\.(svg|png)", "project logo"),
+    (r"frontend/assets/projects/[a-z0-9-]+/images/[a-z0-9.-]+\.(%s)" % "|".join(IMG), "project image"),
+    (r"frontend/assets/projects/[a-z0-9-]+/videos/[a-z0-9.-]+\.(%s)" % "|".join(VID), "project video"),
     (r"docs/[a-z0-9-]+\.md",                                 "note"),
     (r"docs/screenshots/[a-z0-9-]+\.(png|jpg|jpeg|webp)",    "README screenshot"),
     (r"scripts/[a-z0-9_-]+(\.py|\.sh)?",                     "dev script"),
@@ -82,12 +84,12 @@ def ext(path):
 
 def allowed(path):
     if "/" not in path:
-        return path in ROOT_FILES or bool(LAYOUT[0][0].match(path))
-    return any(rx.match(path) for rx, _ in LAYOUT[1:])
+        return path in ROOT_FILES
+    return any(rx.match(path) for rx, _ in LAYOUT)
 
 
 def projects():
-    base = os.path.join(ROOT, "assets", "projects")
+    base = os.path.join(ROOT, SITE_DIR, "assets", "projects")
     return sorted(d for d in os.listdir(base) if os.path.isdir(os.path.join(base, d))) \
         if os.path.isdir(base) else []
 
@@ -110,16 +112,16 @@ def home_for(path):
     if path.startswith((".claude/", ".github/", ".githooks/")):
         return None
     # Inside a project folder but in the wrong sub-folder, or badly named.
-    if len(parts) >= 3 and parts[0] == "assets" and parts[1] == "projects" and parts[2] in slugs:
-        if parts[3:4] == ("source",):
+    if len(parts) >= 4 and parts[:3] == (SITE_DIR, "assets", "projects") and parts[3] in slugs:
+        if parts[4:5] == ("source",):
             return None
-        slug = parts[2]
+        slug = parts[3]
         if p.stem.lower() == "logo" and e in ("svg", "png"):
-            return "assets/projects/%s/logo.%s" % (slug, e)
+            return "frontend/assets/projects/%s/logo.%s" % (slug, e)
         if e in IMG:
-            return "assets/projects/%s/images/%s" % (slug, name)
+            return "frontend/assets/projects/%s/images/%s" % (slug, name)
         if e in VID:
-            return "assets/projects/%s/videos/%s" % (slug, name)
+            return "frontend/assets/projects/%s/videos/%s" % (slug, name)
         return None
     # Named after a project anywhere else: gair-hotel.png -> assets/projects/gair/images/hotel.png
     for slug in slugs:
@@ -127,16 +129,18 @@ def home_for(path):
         if m and (e in IMG or e in VID):
             rest = clean_name(m.group(1))
             if PurePosixPath(rest).stem == "logo":
-                return "assets/projects/%s/logo.%s" % (slug, e)
-            return "assets/projects/%s/%s/%s" % (slug, "videos" if e in VID else "images", rest)
+                return "frontend/assets/projects/%s/logo.%s" % (slug, e)
+            return "frontend/assets/projects/%s/%s/%s" % (slug, "videos" if e in VID else "images", rest)
     # By kind, where there is only one place it can go.
     if e == "css":
-        return "src/css/" + name
+        return "frontend/css/" + name
     if e == "js":
-        return "src/js/" + name
+        return "frontend/js/" + name
     if e == "md" and p.name != "README.md":
         return "docs/" + name
-    if e == "html" and len(parts) > 1:
+    if e == "html" and len(parts) == 1:
+        return "frontend/" + name   # a page at the repo's top level isn't published at all
+    if e == "html":
         return None  # a page somewhere odd: moving it changes its URL, so ask
     # Right folder, wrong spelling.
     fixed = str(p.with_name(name))
@@ -151,14 +155,22 @@ def text_files():
 
 
 def rewrite_refs(old, new):
-    """Replace every reference to `old` (a root-relative path) with `new`."""
-    pat = re.compile(r"(?<![A-Za-z0-9_.-])" + re.escape(old) + r"(?![A-Za-z0-9_/-]|\.[A-Za-z0-9])")
+    """Replace every reference to `old` (a repo-relative path) with `new`. The site's own files
+    write paths from frontend/, without it, so those are rewritten too."""
+    pairs = [(old, new)]
+    pre = SITE_DIR + "/"
+    if old.startswith(pre) and new.startswith(pre):
+        pairs.append((old[len(pre):], new[len(pre):]))
+    pats = [(re.compile(r"(?<![A-Za-z0-9_.-])" + re.escape(o) + r"(?![A-Za-z0-9_/-]|\.[A-Za-z0-9])"), n)
+            for o, n in pairs]
     changed = []
     for f in text_files():
         fp = os.path.join(ROOT, f)
         with open(fp, encoding="utf-8") as fh:
             src = fh.read()
-        out = pat.sub(new, src)
+        out = src
+        for pat, n in pats:
+            out = pat.sub(n, out)
         if out != src:
             with open(fp, "w", encoding="utf-8") as fh:
                 fh.write(out)
@@ -195,11 +207,12 @@ def move(old, new):
 # ---------------------------------------------------------------- reference checks
 
 def local_target(ref, base_dir):
-    """Turn a reference into a root-relative path, or None if it isn't a local file."""
+    """Turn a reference into a repo-relative path, or None if it isn't a local file. The site's
+    own address and a leading / both mean frontend/, the published top level."""
     ref = ref.strip()
     for pre in ("https://" + SITE + "/", "http://" + SITE + "/", "//" + SITE + "/"):
         if ref.startswith(pre):
-            ref, base_dir = ref[len(pre):], ""
+            ref, base_dir = SITE_DIR + "/" + ref[len(pre):], ""
             break
     if not ref or re.match(r"^([a-z][a-z0-9+.-]*:|//|#|\{|\$)", ref, re.I):
         return None
@@ -207,10 +220,10 @@ def local_target(ref, base_dir):
     if not ref:
         return None
     if ref.startswith("/"):
-        path = ref.lstrip("/")
+        path = SITE_DIR + "/" + ref.lstrip("/")
     else:
         path = os.path.normpath(os.path.join(base_dir, ref)).replace(os.sep, "/")
-    if path.endswith("/") or path in ("", "."):
+    if path.endswith("/") or path in ("", ".", SITE_DIR):
         path = (path.rstrip("/") + "/index.html").lstrip("/")
     return path
 
@@ -247,11 +260,12 @@ def survey():
     # Unused: assets nothing mentions (by path or, for CSS-relative refs, by the tail of the path).
     corpus = ""
     for f in all_files:
-        if ext(f) in ("html", "css", "js") and not f.startswith((".claude/", "scripts/", ".github")):
+        if ext(f) in ("html", "css", "js") and f.startswith(SITE_DIR + "/"):
             with open(os.path.join(ROOT, f), encoding="utf-8") as fh:
                 corpus += fh.read()
-    unused = [f for f in all_files if f.startswith(("assets/", "src/")) and f not in misplaced
-              and f not in corpus]
+    # paths in the site are written from frontend/, so look for them without it
+    unused = [f for f in all_files if f.startswith(("frontend/assets/", "frontend/css/", "frontend/js/"))
+              and f not in misplaced and f[len(SITE_DIR) + 1:] not in corpus]
     return misplaced, broken, unused
 
 
@@ -272,10 +286,10 @@ def report(misplaced, broken, unused):
         bad = True
     if any(not home_for(f) for f in misplaced):
         print("\n  Where things go:\n"
-              "    project image/video  assets/projects/<project>/images/ or videos/\n"
+              "    project image/video  frontend/assets/projects/<project>/images/ or videos/\n"
               "                         (or name it <project>-<name>, e.g. gair-boarding-pass.png,\n"
               "                          and it is filed for you; projects: %s)\n"
-              "    image for one page   assets/images/<page>/\n"
+              "    image for one page   frontend/assets/images/<page>/\n"
               "    README screenshot    docs/screenshots/\n"
               "    not for the site     keep it outside this folder\n" % ", ".join(projects()))
     for f, l, t in broken:
