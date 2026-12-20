@@ -1282,7 +1282,7 @@
   // each tile's picture or video in a frame of its own, so hovering can zoom it inside that
   // frame without the tile growing
   tiles.forEach(function(tile){
-    const media = tile.querySelector('img, video, .view-empty');
+    const media = tile.querySelector('img, video');
     const frame = document.createElement('span');
     frame.className = 'view-media';
     media.parentNode.insertBefore(frame, media);
@@ -1399,7 +1399,7 @@
     own.forEach(function(tile, i){
       const shot = document.createElement('figure');
       shot.className = 'view-shot';
-      shot.appendChild(tile.querySelector('img, video, .view-empty').cloneNode(true));
+      shot.appendChild(tile.querySelector('img, video').cloneNode(true));
       column.appendChild(shot);
       shots.push({ el:shot, tile:tile });
       extras.filter(extra => +extra.getAttribute('data-with') === i + 1).forEach(function(extra){
@@ -1417,14 +1417,12 @@
     screens.forEach(function(screen, i){
       const thumb = document.createElement('button');
       const media = screen.firstElementChild;
-      // a screen still to come is an empty box here too
-      const empty = media.classList.contains('view-empty');
-      const picture = document.createElement(empty ? 'span' : 'img');
+      const picture = document.createElement('img');
       thumb.type = 'button';
       thumb.className = 'view-thumb';
       thumb.setAttribute('aria-label', 'Go to screen ' + (i + 1));
-      if (empty) picture.className = 'view-empty';
-      else { picture.src = media.poster || media.getAttribute('src'); picture.alt = ''; }
+      picture.src = media.poster || media.getAttribute('src');
+      picture.alt = '';
       thumb.appendChild(picture);
       thumb.addEventListener('click', function(){
         detail.scrollTo({ top:screen.offsetTop - column.offsetTop - 16, behavior:calm ? 'auto' : 'smooth' });

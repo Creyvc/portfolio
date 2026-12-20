@@ -32,7 +32,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&family=Jersey+10&family=VT323&family=Space+Grotesk:wght@400;500;700&family=Boogaloo&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=335">
+<link rel="stylesheet" href="css/style.css?v=336">
 <script>
 /* Arrived from another page of the site: mark <html> BEFORE the body renders so
    nothing on the page fades in again on the way back. */
@@ -66,19 +66,18 @@
        tiles together, as hovering one dims every other project's. The videos are started
        by main.js, unless motion is reduced: then they stay on their posters. -->
   <main class="view-grid">
-    <!-- Tokenz is a website, so its tiles are wide, two columns each, a row of their own.
-         Compare and Results are empty boxes until their videos are recorded. -->
+    <!-- Tokenz is a website, so its tiles are wide, two columns each, a row of their own -->
     <figure class="view-tile is-wide" data-project="tokenz">
       <figcaption><span>Tokenz</span></figcaption>
       <video muted loop playsinline preload="auto" width="1920" height="1080" poster="assets/projects/tokenz/images/home.jpg?v=1" src="assets/projects/tokenz/videos/home.mp4?v=1" aria-label="Tokenz home page, scrolling through every section"></video>
     </figure>
     <figure class="view-tile is-wide" data-project="tokenz">
       <figcaption><span></span><span class="view-number">[1]</span></figcaption>
-      <span class="view-empty" role="img" aria-label="Tokenz compare page, video to come"></span>
+      <video muted loop playsinline preload="auto" width="1920" height="1080" poster="assets/projects/tokenz/images/compare.jpg?v=1" src="assets/projects/tokenz/videos/compare.mp4?v=1" aria-label="Tokenz compare page: a long prompt typed in and shortened by NLP, TF-IDF and AI rewrite in turn, then all three on Results"></video>
     </figure>
     <figure class="view-tile is-wide" data-project="tokenz">
       <figcaption><span></span><span class="view-number">[2]</span></figcaption>
-      <span class="view-empty" role="img" aria-label="Tokenz results page, video to come"></span>
+      <video muted loop playsinline preload="auto" width="1920" height="1080" poster="assets/projects/tokenz/images/results.jpg?v=1" src="assets/projects/tokenz/videos/results.mp4?v=1" aria-label="Tokenz results page, counting up the three methods' savings, then its prompts and suggestions opened"></video>
     </figure>
     <figure class="view-tile is-wide" data-project="tokenz">
       <figcaption><span></span><span class="view-number">[3]</span></figcaption>
@@ -200,6 +199,6 @@
     </div>
   </section>
 
-  <script defer src="js/main.js?v=379"></script>
+  <script defer src="js/main.js?v=380"></script>
 </body>
 </html>
