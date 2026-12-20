@@ -2730,6 +2730,225 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   });
 })();
 
+/* About face (home): the owner's avatar in ABOUT, made from two pictures they sent, combined: a
+   head built of collage cards (paper ones printed with headings and lines where the light falls,
+   near-black ones in the shadow, after a poster of a head made of documents) and liquid chrome,
+   the image pulled into thin vertical streaks that wiggle sideways, orange and blue light running
+   down them (after a BOTS poster). The head is our own: a bust modelled from signed distances and
+   lit from the upper left, rendered once into head-field.png (r: its hollows, eye sockets, mouth,
+   nostrils; g: how dark the light leaves it; b: its silhouette), which is all the shader reads.
+   When ABOUT opens it plays a 2s reveal: the head starts as liquid chrome streaks, the ripple
+   calms, and the cards come up into place out of their masks one by one, base layer first. Then
+   it ripples gently while open, chrome glints running over the dark cards. One WebGL2 pass on a
+   small canvas. Without WebGL2 the still (avatar.png, a frame of this) stays; reduced motion gets
+   one settled frame. */
+(function(){
+  const panel = document.getElementById('whois');
+  const box = panel && panel.querySelector('.whois-face');
+  const img = box && box.querySelector('.whois-avatar');   // the still, for no WebGL
+  const canvas = box && box.querySelector('.whois-face-gl');
+  if (!img || !canvas) return;
+  const gl = canvas.getContext('webgl2', { premultipliedAlpha:true, antialias:false });
+  if (!gl) return;
+  const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const REVEAL_MS = 2000;            // the owner's 2 seconds
+  const FADE_MS = 500;               // the pop-up's own fade out, which it keeps moving through
+
+  const VERT = `#version 300 es
+in vec2 aPos; out vec2 vUv;
+void main(){ vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }`;
+  const FRAG = `#version 300 es
+precision highp float;
+uniform sampler2D uField;      // r: the head's hollows, g: how dark the light leaves it, b: the head
+uniform float uTime, uReveal;
+uniform vec2 uPx;              // the canvas in device pixels
+in vec2 vUv; out vec4 outColor;
+
+float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float ease(float x){ x = clamp(x, 0.0, 1.0); return x < 0.5 ? 4.0 * x * x * x : 1.0 - pow(-2.0 * x + 2.0, 3.0) / 2.0; }
+
+// one layer of cards: a grid split down unevenly (a card halves up to twice), each card
+// stopping short of its neighbours by its own margins; a = 0 where there's no card
+vec4 cards(vec2 q, float base, vec2 shift, float seed, float inset, float rv, out float paper){
+  paper = 0.0;
+  vec2 asp = vec2(uPx.x / uPx.y, 1.0);   // cards square to the eye in a tall canvas
+  vec2 size = vec2(base), p = (q + shift) * asp, id = floor(p / size);
+  for (int l = 0; l < 2; l++){
+    if (hash(id + seed + float(l) * 7.13) > 0.34 + float(l) * 0.1) break;
+    size *= 0.5; id = floor(p / size);
+  }
+  vec2 lp = (p - id * size) / size;
+  float h1 = hash(id * 1.7 + seed), h2 = hash(id * 3.3 + seed + 1.0), h3 = hash(id * 5.9 + seed + 2.0);
+  vec2 lo = inset * vec2(h1, h2), hi = 1.0 - inset * vec2(h3, h1);
+  if (any(lessThan(lp, lo)) || any(greaterThan(lp, hi))) return vec4(0.0);
+  vec2 cp = (lp - lo) / (hi - lo);
+  // up into its place out of its mask, each card in its own turn
+  float k = ease(rv * 1.7 - h2 * 0.7);
+  if (cp.y < 1.0 - k) return vec4(0.0);
+  vec2 cc = vec2(cp.x, cp.y - (1.0 - k));
+  // paper where the light falls, near-black card in the shadow
+  float d = texture(uField, (id + 0.5) * size / asp - shift).g;
+  paper = smoothstep(0.4, 0.16, d);
+  float tone = mix(mix(0.03, 0.2, h3 * h3), mix(0.8, 0.97, h1), paper);
+  vec3 col = mix(vec3(tone * 0.94, tone * 0.97, tone * 1.04), vec3(tone, tone * 0.985, tone * 0.95), paper);
+  // printed on it: a heading and lines of text, or a picture, or nothing
+  float kind = hash(id * 9.1 + seed);
+  vec2 cardPx = size / asp * (hi - lo) * uPx;
+  float print = 0.0;
+  if (kind < 0.55){
+    float rows = max(2.0, floor(cardPx.y / 5.0));
+    float ry = cc.y * rows, row = floor(ry);
+    float end = 0.5 + 0.38 * hash(vec2(row, h1 * 91.0));
+    print = step(0.5, fract(ry)) * step(0.12, cc.x) * step(cc.x, end) * step(0.26, cc.y) * step(cc.y, 0.9) * 0.55;
+    print = max(print, step(0.08, cc.y) * step(cc.y, 0.18) * step(0.12, cc.x) * step(cc.x, 0.55 + 0.3 * h1) * 0.9);
+  } else if (kind < 0.64){
+    float inPic = step(0.1, cc.x) * step(cc.x, 0.9) * step(0.12, cc.y) * step(cc.y, 0.88);
+    // a photo, washed out and cool, like the prints on the poster
+    float lum = 0.18 + 0.6 * cc.y * (0.5 + 0.5 * h1);
+    vec3 pic = mix(vec3(lum), vec3(lum * 0.85, lum * 0.95, lum * 1.12), h2);
+    col = mix(col, pic, inPic * 0.9);
+  }
+  // dark ink on paper, and only a faint grey on the dark cards, so the shadow stays black
+  col = mix(col, paper > 0.5 ? vec3(0.1) : vec3(0.34), print * mix(0.6, 1.0, paper));
+  // a hairline round its edge
+  vec2 e = min(cp, 1.0 - cp) * cardPx;
+  col *= 0.72 + 0.28 * smoothstep(0.0, 1.6, min(e.x, e.y));
+  return vec4(col, 1.0);
+}
+
+void main(){
+  vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+  float t = uTime, r = ease(uReveal);
+  float amp = mix(1.0, 0.14, r);                  // liquid at first, a gentle ripple once settled
+  // thin vertical streaks, wiggling sideways down their length, the columns sliding up and down
+  float wig = sin(uv.y * 34.0 + t * 2.1 + sin(uv.x * 8.0 + t * 0.6) * 2.2);
+  float wig2 = sin(uv.y * 87.0 - t * 2.9 + uv.x * 23.0);
+  vec2 q = uv;
+  q.x += (wig * 0.014 + wig2 * 0.005) * amp;
+  q.y += (sin(uv.x * 13.0 + t * 0.8) * 0.025 + sin(uv.x * 47.0 - t * 1.6) * 0.01) * amp;
+  // the head and its shading smeared down the columns
+  float smear = 0.09 * amp * amp + 0.004, sil = 0.0, dens = 0.0;
+  for (int i = 0; i < 7; i++){
+    vec4 f = texture(uField, q + vec2(0.0, (float(i) / 6.0 - 0.5) * smear));
+    sil += f.b; dens += f.g;
+  }
+  sil /= 7.0; dens /= 7.0;
+  if (sil < 0.003){ outColor = vec4(0.0); return; }
+  vec4 here = texture(uField, q);
+  float hollow = here.r;
+
+  // chrome: bands of light that follow the face's shading, cut into fine vertical lines
+  float lines = 0.55 + 0.45 * sin(q.x * 260.0 + wig * 3.0);
+  float band = sin(q.y * 10.0 + dens * 9.0 + t * 0.7 + wig * 1.2);
+  float glint = smoothstep(0.55, 1.0, band) * lines;
+  vec3 hue = mix(vec3(1.0, 0.42, 0.12), vec3(0.22, 0.5, 1.0), 0.5 + 0.5 * sin(q.y * 5.0 - t * 0.4 + q.x * 3.0));
+  vec3 dark = vec3(0.015, 0.02, 0.03);
+  vec3 light = hue * glint * 0.9 + vec3(pow(glint, 4.0) * 0.8);
+
+  // the cards: a coarse base layer, then finer cards over it with gaps between them
+  float pA, pB;
+  vec4 B = cards(q, 1.0 / 6.0, vec2(0.0), 11.0, 0.0, uReveal * 1.3, pB);
+  vec4 A = cards(q, 1.0 / 9.0, vec2(0.37, 0.11), 3.0, 0.16, uReveal, pA);
+  vec3 col = dark + light;
+  if (B.a > 0.0 || A.a > 0.0){
+    float paper = A.a > 0.0 ? pA : pB;
+    col = (A.a > 0.0 ? A.rgb : B.rgb) + light * mix(1.0, 0.45, r) * (1.0 - paper * 0.8);
+  }
+  // the head's own light over the cards, so it reads round, not flat
+  col *= 1.0 - 0.6 * smoothstep(0.1, 0.9, here.g) * smoothstep(0.2, 0.6, r);
+  // the hollows (eye sockets, mouth, nostrils) darkened over the cards, so it reads as a face
+  col = mix(col, vec3(0.02), hollow * 0.9 * smoothstep(0.2, 0.6, r));
+  float a = clamp(sil * 1.2, 0.0, 1.0);
+  outColor = vec4(min(col, vec3(1.0)) * a, a);
+}`;
+
+  function shader(type, src){
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
+  }
+  const vs = shader(gl.VERTEX_SHADER, VERT), fs = shader(gl.FRAGMENT_SHADER, FRAG);
+  if (!vs || !fs) return;
+  const prog = gl.createProgram();
+  gl.attachShader(prog, vs); gl.attachShader(prog, fs);
+  gl.bindAttribLocation(prog, 0, 'aPos');
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
+  gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const uTime = gl.getUniformLocation(prog, 'uTime');
+  const uReveal = gl.getUniformLocation(prog, 'uReveal');
+  const uPx = gl.getUniformLocation(prog, 'uPx');
+
+  // the head's field, as rendered (no colour handling, so the numbers arrive as they are)
+  function load(){
+    return new Promise(function(done, fail){
+      const field = new Image();
+      field.onload = function(){
+        gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, field);
+        done();
+      };
+      field.onerror = fail;
+      field.src = canvas.getAttribute('data-field');
+    });
+  }
+
+  let ready = null, raf = 0, start = 0, stopAt = 0;
+  function prepare(){
+    if (!ready) ready = load().then(function(){ box.classList.add('is-live'); });
+    return ready;
+  }
+  function fit(){
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.round(box.offsetWidth * ratio), h = Math.round(box.offsetHeight * ratio);
+    if (canvas.width !== w || canvas.height !== h){ canvas.width = w; canvas.height = h; }
+    gl.viewport(0, 0, w, h);
+    gl.uniform2f(uPx, w, h);
+  }
+  function draw(t, reveal){
+    gl.uniform1f(uTime, t);
+    gl.uniform1f(uReveal, reveal);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  function frame(now){
+    draw((now - start) / 1000, Math.min(1, (now - start) / REVEAL_MS));
+    if (!stopAt || now < stopAt) raf = requestAnimationFrame(frame);
+  }
+  function open(){
+    prepare().then(function(){
+      if (!panel.classList.contains('is-open')) return;
+      cancelAnimationFrame(raf);
+      fit();
+      stopAt = 0;
+      if (still){ draw(3, 1); return; }
+      start = performance.now();
+      raf = requestAnimationFrame(frame);
+    }, function(){});
+  }
+  new MutationObserver(function(){
+    if (panel.classList.contains('is-open')) open();
+    else if (raf) stopAt = performance.now() + FADE_MS;   // keeps moving while the pop-up fades
+  }).observe(panel, { attributes:true, attributeFilter:['class'] });
+  window.addEventListener('resize', function(){
+    if (!ready || !panel.classList.contains('is-open')) return;
+    fit();
+    if (still) draw(3, 1);
+  });
+  // load the head's field early, while the page is idle, so the first open starts at once
+  (window.requestIdleCallback || setTimeout)(function(){ prepare().catch(function(){}); });
+})();
+
 /* Embedded contact (contact.html?embed, inside home's CONTACT pop-up): a click
    on the empty space round the boxes, Esc, or the home page asking
    ('pop-exit') plays the exit: the boxes drop off the bottom of the window,

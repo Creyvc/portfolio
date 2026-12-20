@@ -36,7 +36,7 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite","name":"Vuthy Cheam","url":"https://vuthycheam.com/"}
 </script>
-<link rel="stylesheet" href="css/style.css?v=341">
+<link rel="stylesheet" href="css/style.css?v=343">
 <link rel="prefetch" href="contact.html">
 <script>
 /* Arrived from another page of the site: mark <html> BEFORE the body renders so
@@ -137,7 +137,12 @@
         <p class="whois-bio">Vuthy Cheam is a Computer Science student exploring software engineering across full-stack web, AI/ML and data science, and cloud and DevOps, alongside UI/UX design.</p>
         <p class="whois-note">AVAILABLE REMOTE / HYBRID / ON-SITE</p>
       </div>
-      <img class="whois-avatar" src="assets/images/about/avatar.png?v=2" width="360" height="346" alt="Drawing of Vuthy Cheam">
+      <!-- the avatar: a head built of collage cards running with liquid chrome, live once WebGL is
+           up (main.js, "About face", drawn from head-field.png); this still of it otherwise -->
+      <span class="whois-face">
+        <img class="whois-avatar" src="assets/images/about/avatar.png?v=3" width="384" height="480" alt="Avatar of Vuthy Cheam: a head built of collage cards and liquid chrome">
+        <canvas class="whois-face-gl" data-field="assets/images/about/head-field.png?v=2" role="img" aria-label="Avatar of Vuthy Cheam: a head built of collage cards and liquid chrome"></canvas>
+      </span>
     </div>
   </section>
 
@@ -188,6 +193,6 @@
     </div>
   </section>
 
-  <script src="js/main.js?v=396"></script>
+  <script src="js/main.js?v=398"></script>
 </body>
 </html> 
