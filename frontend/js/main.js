@@ -1376,7 +1376,7 @@
   const FLY_MS = 750, STAGGER_MS = 35, TEXT_AT_MS = 480, TEXT_MS = 800, TEXT_STEP_MS = 70, TEXT_OUT_MS = 480, TEXT_OUT_STEP_MS = 30, MAP_OUT_MS = 620;
   // closing, overlapped: the map follows the words out this soon, and the frost starts to lift
   // and the screens to fly back this soon, while the words are still going
-  const HEAD_UP_AFTER = 80, MAP_OUT_AT_MS = 180, BACK_AT_MS = 360, EXTRAS_OUT_MS = 460, FLY_BACK_MS = 1120;
+  const MAP_OUT_AT_MS = 180, BACK_AT_MS = 360, EXTRAS_OUT_MS = 460, FLY_BACK_MS = 1120;
   let open = null;      // the project on show
   let busy = false;
   let closing = false;      // asked to close, by a click, Esc or the browser's back
@@ -1438,9 +1438,8 @@
     }
     detail.addEventListener('scroll', follow, { passive:true });
     window.addEventListener('resize', follow);
-    // scrolled down the project, its logo and name go up out of their masks (the CSS moves them)
-    function headUp(){ detail.classList.toggle('is-head-up', detail.scrollTop > HEAD_UP_AFTER); }
-    detail.addEventListener('scroll', headUp, { passive:true });
+    // the logo and name stay put while the project scrolls (the owner asked; they used to go up
+    // out of their masks past 80px)
     const blocks = detail.querySelectorAll('.view-title, .view-about');
     const rows = detail.querySelectorAll('.view-facts > div');
     const logo = detail.querySelector('.view-logo img');
@@ -1512,7 +1511,6 @@
     function textOut(){
       stop();
       const all = groups();
-      if (detail.classList.contains('is-head-up')) all.shift();   // the logo and name are up already
       all.forEach(function(group, i){
         group.forEach(function(el){
           moving.push(el.animate([{ transform:'none' }, { transform:'translateY(-115%)' }], {
@@ -1581,7 +1579,7 @@
     function hide(){
       if (busy || open !== detail) return;
       function done(){
-        detail.classList.remove('is-on', 'is-head-up');
+        detail.classList.remove('is-on');
         detail.inert = true;
         detail.setAttribute('aria-hidden', 'true');
         own.forEach(tile => tile.classList.remove('is-lifted'));

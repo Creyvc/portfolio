@@ -230,11 +230,6 @@
      the capitals stand on the logo's bottom edge */
   .view-title{ margin:0 0 -0.375em; font:inherit; }
   .view-logo img{ width:auto; height:2.75rem; }
-  /* scrolled down the project, its logo and name go up out of their masks, and come back
-     down at the top (main.js, "View all") */
-  .view-head .view-line{ transition:transform 0.7s cubic-bezier(0.16, 1, 0.3, 1); }
-  .view-detail.is-head-up .view-head .view-line{ transform:translateY(-115%); }
-  @media (prefers-reduced-motion: reduce){ .view-head .view-line{ transition:none; } }
   .view-about{ max-width:27rem; margin:0 0 3.75rem; }
   .view-facts{ margin:0; }
   .view-facts div{ display:grid; grid-template-columns:20% 26% 1fr; overflow:hidden; }
