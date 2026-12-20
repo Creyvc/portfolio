@@ -93,15 +93,9 @@ markup, so a shared change has to be made in every file.
   from every page, home included, so don't add them back unless asked. The grid
   survives only as layout percentages and as the faint
   lines on the page-transition backdrop.
-- **Home is deep space** (2026-12-20, the owner's "galaxy scope"; it replaced the walkers on
-  frosted glass): main.js "Home space" draws a 2D canvas (`.home-space`): three depths of stars,
-  a tilted band of the galaxy with nebula haze, twinkles, a shooting star every 5-11s, and a
-  planet half beyond each side or corner of the window that has a room beyond it (journey
-  oxblood, work slate, playground Sole Vault orange with a ring, about pale, contact violet),
-  named in small mono beside it. Home's own words are light (`body.home` sets `--ink` light and
-  `--paper` #05060b); `.whois` and `.room-panel` set them back, and the pop-ups' frost is 0.97
-  so they read as before. Scrolling draws the sky back to faint stars behind the quote (Home
-  scroll sets `.view.zoom/ink` on the canvas). grainient.js only drives contact's Instagram box.
+- **Home background**: none since 2026-11-05. The owner removed the grainient (and its
+  per-letter white/ink text tinting); home is plain paper and every piece of text, the
+  lockup words and logo included, is solid ink. grainient.js now only drives contact's Instagram box.
 - **No live 3D on home**: a live three.js astronaut replaced home's walkers on 2026-11-16 and
   was removed by the owner the same day; three.js is not vendored any more.
 - **No preloader** (since 2026-11-16, the owner's call): home opens straight onto the page.
@@ -135,20 +129,22 @@ markup, so a shared change has to be made in every file.
 - **Body class**: every page, home included, starts as `loaded`, which shows its
   `.reveal` elements immediately. The old white progress-bar preloader is gone; the home
   page's only intro is the lockup's.
-- **Space** (2026-11-16, the owner's sketch; scope and jump 2026-12-20): the whole site is one
-  plane inside home, no page loads: journey above home, work (lab.html) left, playground right,
-  about below, contact below playground (home's bottom-right corner). main.js "Space" (home,
-  top window only) puts each page in a `.room-panel` the size of the window, as a frame of
-  `page.html?room`, laid round home. At home the pointer is a scope (`.scope`, a reticle SVG,
-  native cursor hidden by `html.scope-on`) and the sky drifts after it (canvas `.aim`, x/y -1
-  to 1; near layers up to 38px, planets 56px). In a side zone (72px; the top only 14px, for the
-  header; corners 150px) with a door, it locks on for 850ms (ring fills, ticks turn to an X,
-  LOCK %, the planet swells and comes in), then jumps; not on a link, not scrolled down, not
-  under a pop-up. In a room, `.room-strip`s (650ms dwell, hint and filling line) lead back.
-  Every change of room is a hyperspace jump (`.warp` canvas over everything, 1.3s: streaks
-  rushing toward that side, white-out at 70% when the plane is moved, clearing on the new
-  room); JOURNEY, the pop-ups' room links and a room's [CLOSE] (posts {room:'go'}) jump too.
-  Reduced motion: no drift or jump, the room is just there. The map is ROOMS/DOORS in "Space".
+- **Space** (2026-11-16, the owner's sketch): the whole site is one plane inside home, no page
+  loads: journey above home, work (lab.html) left, playground right, about below, contact below
+  playground (right of about). main.js "Space" (home, top window only) puts each page in a
+  `.room-panel` the size of the window, as a frame of `page.html?room` (loaded when first
+  wanted), laid round home. Panning slides home's own layers (every body child but the panels)
+  and the panels by their `translate`, animated in JS so their own transitions stay theirs.
+  No click: `.room-strip`s along the window's sides and corners (children of <html>, outside the
+  panning page) show a `.room-hint` (name, arrow, a line along the edge) when the pointer's on
+  them, and if it stays 650ms (the line fills) the plane pans. Home's JOURNEY link and the
+  pop-ups' links to room pages pan instead of navigating; a room's [CLOSE] posts
+  {room:'go', to:'index'} to home (the room-embed module), and a project or pop-up open in a
+  room posts {room:'lock'} to hold the strips. The address keeps the room (#journey), and opening
+  index.html#playground starts there. Rooms open only onto those DOORS lists in "Space" (the
+  sketch's shared sides: contact only onto about, no diagonals). The walkers wait while home's
+  away (html.away). The inner
+  pages still work on their own, with their own [CLOSE] to home. The map is ROOMS in "Space".
 - **No page transition** (2026-11-05): the owner removed the View Transitions slide (old page
   sinking, new page rising), so changing page is an instant cut. Pages arrived at from inside
   the site still skip their `.reveal` fade-ins (`pt-open`). main.js still prefetches pages on

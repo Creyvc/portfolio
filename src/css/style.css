@@ -670,28 +670,20 @@
 
   
 
-  /* ===== Home space =====
-     Home is deep space (2026-12-20, the owner's "galaxy scope"; the walkers it replaced were
-     on light frosted glass): the sky is a canvas (main.js, "Home space") over the page and
-     under the header, and home's own words turn light. The pop-ups and the rooms keep the
-     light page's colours, and the pop-ups' frost is thicker, so they read as before. PLAYGROUND,
-     WORK and CONTACT hide the sky. */
-  html:has(body.home){ background:#05060b; }
-  body.home{ --ink:#e6e9f0; --paper:#05060b; background:#05060b; color:var(--ink); }
-  body.home .whois,
-  body.home .room-panel{ --ink:#17181C; --paper:#FDFDFD; }
-  body.home .whois{ background:rgba(253,253,253,0.97); }
-  body.home .home-scroll-line{ background:rgba(230,233,240,0.2); }
-  .home-space{ position:fixed; inset:0; z-index:1; width:100%; height:100%; pointer-events:none; transition:opacity 0.3s ease; }
-  html.steps-off .home-space{ opacity:0; }
+  /* ===== Home steps =====
+     The walking shadows (main.js), shod, blue-black in cold frosted light, over the page and
+     under the header, whose letters go white as a shadow crosses them. PLAYGROUND and CONTACT
+     hide them */
+  .home-steps{ position:fixed; inset:0; z-index:1; width:100%; height:100%; pointer-events:none; transition:opacity 0.3s ease; }
+  html.steps-off .home-steps{ opacity:0; }
 
   /* ===== Home scroll =====
      Scrolling home (main.js): the header's letters go up out of their masks with the first
-     of the scroll, item by item, and come back down with the last of it, as the sky draws
-     back to a few faint stars (main.js draws it so), all on the one smoothed scroll. The
+     of the scroll, item by item, and come back down with the last of it, as the walkers zoom
+     out till there's only white (main.js draws them so), all on the one smoothed scroll. The
      stage is the scroll. */
   .home-stage{ height:270vh; }
-  /* the quote, in the middle of the window once the sky has drawn back, in the header's small
+  /* the quote, in the middle of the window once the walkers have gone, in the header's small
      type, as the rest of the words: each
      line up through a mask of its own, one after another, as far as the scroll has come
      (main.js sets --q, 0 to 1; --i is the line) */
@@ -711,7 +703,7 @@
     transform:translateY(calc((1 - clamp(0, var(--q, 0) * 1.6 - var(--i) * 0.3, 1)) * 115%));
   }
   /* the scroll cue: SCROLL over a hairline a dash keeps running down, at the foot of the window over
-     the sky; it comes up into its mask a beat after the page opens, and goes down out of
+     the walkers; it comes up into its mask a beat after the page opens, and goes down out of
      it with the first of the scroll (main.js sets --cue, 0 to 1) */
   .home-scroll{
     position:fixed; left:50%; bottom:1.25rem; z-index:3;
@@ -1227,18 +1219,17 @@
   /* ===== Glitch colours =====
      Hovered, a decrypting letter's glyphs now and then come up red or blue as they churn
      (main.js: the header scramble, the work list's, and [data-decrypt]'s); !important over the
-     header's own colour */
+     white the walkers' shadows give the header's letters */
   .glitch-red{ color:var(--glitch-red) !important; }
   .glitch-blue{ color:var(--glitch-blue) !important; }
 
   /* ===== Space =====
      The whole site as one plane in home (main.js, "Space"): each page a room the size of the
-     window, in a frame, laid round home after the owner's map. Changing room moves home's own
-     layers (every child of body but the rooms) and the rooms by their translate, together,
-     under the jump (below). At home the scope finds the doors; in a room, the strips along the
-     window's sides, outside the page, are where the pointer goes to move on: each has a hint,
-     a name and an arrow up through a mask, and a line along its edge that fills while the
-     pointer stays, then it jumps. */
+     window, in a frame, laid round home after the owner's map. Panning moves home's own layers
+     (every child of body but the rooms) and the rooms by their translate, together (main.js
+     animates it, leaving their own transitions alone). The strips along the window's sides, outside the page, are where the pointer
+     goes to move on; each has a hint, a name and an arrow up through a mask, and a line along
+     its edge that fills while the pointer stays, then the plane pans. */
   .room-panel{ position:fixed; inset:0; z-index:10000; background:var(--paper); }
   .room-panel iframe{ display:block; width:100%; height:100%; border:0; }
   html.away{ overflow:hidden; }
@@ -1291,49 +1282,4 @@
   @media (prefers-reduced-motion: reduce){
     .room-hint-word, .room-hint::after, .room-hint.is-on::after{ transition:none; }
   }
-
-  /* ===== Scope (home) =====
-     The pointer at home (main.js, "Space"): a reticle in place of the cursor, light on the sky.
-     On a link the lens closes in; locking on a door, the ticks turn into an X, the ring round
-     it fills (main.js sets its dash) and the readout counts LOCK 000% up to 100%. The readout (the aim,
-     -1 to 1 from the middle) flips to the other side near the right and bottom edges. */
-  html.scope-on, html.scope-on *,
-  html.jumping, html.jumping *{ cursor:none !important; }
-  .scope{
-    position:fixed; left:0; top:0; z-index:10004; pointer-events:none;
-    color:#e6e9f0; opacity:0; transition:opacity 0.2s ease;
-  }
-  .scope.is-on{ opacity:1; }
-  html.jumping .scope{ opacity:0; transition:none; }
-  .scope-sight{ position:absolute; left:-40px; top:-40px; overflow:visible; }
-  .scope-sight *{ fill:none; stroke:currentColor; stroke-width:1; }
-  .scope-lens{ opacity:0.85; transition:transform 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
-  .scope-ticks{ transition:transform 0.45s cubic-bezier(0.16, 1, 0.3, 1); }
-  .scope.is-link .scope-lens{ transform:scale(0.55); }
-  .scope.is-link .scope-ticks{ transform:scale(0.72); }
-  .scope.is-locking .scope-ticks{ transform:rotate(45deg) scale(0.86); }
-  .scope-lock{ stroke-width:2; stroke-dasharray:1; stroke-dashoffset:1; opacity:0; transition:opacity 0.15s ease; }
-  .scope.is-locking .scope-lock{ opacity:1; }
-  .scope-dot{ fill:currentColor; stroke:none; }
-  .scope-read{
-    position:absolute; left:24px; top:22px;
-    display:flex; flex-direction:column; gap:0.15rem;
-    font-family:var(--sans); font-size:0.625rem; font-weight:500; line-height:1.3;
-    letter-spacing:0.06em; text-transform:uppercase; white-space:nowrap;
-  }
-  .scope.flip-x .scope-read{ left:auto; right:24px; align-items:flex-end; }
-  .scope.flip-y .scope-read{ top:auto; bottom:22px; flex-direction:column-reverse; }
-  .scope-name{ opacity:0; transition:opacity 0.15s ease; }
-  .scope.is-locking .scope-name{ opacity:1; }
-  .scope-xy{ opacity:0.5; font-variant-numeric:tabular-nums; }
-  @media (prefers-reduced-motion: reduce){
-    .scope-lens, .scope-ticks{ transition:none; }
-  }
-
-  /* ===== Jump =====
-     The hyperspace jump between rooms (main.js, "Space"): a canvas over everything, rooms and
-     sides included, there only while it runs, and catching the pointer meanwhile. */
-  .warp{ position:fixed; inset:0; z-index:10010; width:100%; height:100%; display:none; }
-  html.jumping .warp{ display:block; }
-  html.jumping .room-strip{ display:none; }
 

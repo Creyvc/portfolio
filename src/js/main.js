@@ -1195,7 +1195,7 @@
     p.panel.setAttribute('aria-hidden', on ? 'false' : 'true');
     p.opener.setAttribute('aria-expanded', on ? 'true' : 'false');
     html.classList.toggle('whois-open', pops.some(isOpen));
-    // the sky waits behind PLAYGROUND, WORK and CONTACT ("Home space")
+    // the walkers keep out of PLAYGROUND and CONTACT ("Home steps")
     html.classList.toggle('steps-off', pops.some(q => isOpen(q) && q.panel.id !== 'whois'));
     // focus left inside a closing panel would vanish with it
     if (!on && p.panel.contains(document.activeElement)) p.opener.focus({ preventScroll:true });
@@ -1707,268 +1707,554 @@
   ]).then(rise);
 })();
 
-/* Home space: deep space behind the header, the owner's "galaxy scope" (2026-12-20; it took the
-   place of the walkers). Three depths of stars, the near ones drifting most, laid thickest
-   along a faint band of the galaxy with nebula haze in it, a shooting star now and then, and a
-   planet half beyond each side or corner of the window that has a room beyond it ("Space"
-   puts them on the canvas as .doors). The view follows the aim a little: Space keeps where
-   the pointer is on the canvas (.aim: x and y -1 to 1 from the middle, the door it's locking
-   on and how far, 0 to 1), and the layers slide against it, the nearest most, so aiming right
-   brings the right-hand planet in; the planet locked on swells, comes in and glows. Home
-   scroll sets .view (zoom 1 to 0.12, ink 1 to 0): the planets go back out beyond the edges and
-   the sky dims to a few stars behind the quote. Waits while home's away or a pop-up hides it.
-   Reduced motion: the sky holds still (no drift, twinkle or shooting stars). */
+/* Home steps: in cold light, after long-exposure photographs of people walking past (blue-black
+   figures in shoes, haloed in blue where they blur, light through frost going steel blue to
+   the edges; each frame laid half over the last, so what moves smears). After the menu on
+   fromanother.love: people walking over a frosted glass
+   floor, watched from underneath it. Each is a jointed body walking (or now and then
+   running) in 3D, worked out here in centimetres, and seen in perspective from an eye below
+   the glass: what's pressed on the glass is full size, and the higher a part of the body,
+   the smaller it is, the nearer the middle of the window it draws, and the more the frost
+   blurs and pales it, so the legs rise from the feet as soft glowing columns towards a body
+   that's only a haze. Shod: a shoe strikes on the heel, rolls flat, peels up from the heel
+   and leaves off the toe; only what's on the glass presses dark, the sole's forepart and heel
+   apart, the arch only a paler shadow, coming and going part by part. Legs go thin and thick as legs do; knees are
+   solved from hip and ankle, the pelvis turns and sways, and the arms swing against the
+   legs. Up to three walk at once, no two alike: each has their own pace, stride
+   and turn of the foot, no two of their steps fall quite the same, and they wander a little
+   on their way across the window, at any angle, from beyond one edge to beyond another.
+   Header letters go white over a shadow, read from what's just been drawn. They wait, out
+   of sight, while PLAYGROUND or CONTACT is open. With reduced motion they stand still
+   mid-stride; without WebGL2 the page stays bare. */
 (function(){
-  const canvas = document.querySelector('.home-space');
+  const canvas = document.querySelector('.home-steps');
   if (!canvas) return;
   const html = document.documentElement;
-  const ctx = canvas.getContext('2d');
-  const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  canvas.view = canvas.view || { zoom:1, ink:1 };
-  canvas.aim = canvas.aim || { x:0, y:0, dir:null, to:null, lock:0 };
-  canvas.doors = canvas.doors || [];
-  const SKY = '#05060b';
-  const PAD = 90;                  // px of sky beyond each edge, for the drift
-  const DRIFT = [7, 18, 38];       // px each layer slides at full aim, far to near
-  const PLANET_DRIFT = 56;         // and the planets, nearest of all
-  const FOLLOW = 0.32;             // s to cover ~63% of the way to the aim
-  const DIM = 0.22;                // how much of the sky stays behind the quote
-  // each room's planet: its shadow side and its lit side, after the room itself (journey's
-  // oxblood pixel field, work's slate, Sole Vault's orange for playground, about's paper,
-  // contact's Instagram violet); playground's has a ring
-  const LOOK = {
-    journey:   ['#1c0b0b', '#b0553f'],
-    lab:       ['#0d131c', '#8da4bd'],
-    playground:['#200d05', '#ed733b', 'ring'],
-    about:     ['#12151b', '#dfe5ec'],
-    contact:   ['#130a1d', '#b07ad6']
-  };
-  const rand = (a, b) => a + Math.random() * (b - a);
-  const gauss = () => { let u = 0; for (let i = 0; i < 6; i++) u += Math.random(); return (u - 3) / 1.22; };
-  const clamp01 = t => Math.min(1, Math.max(0, t));
-  const smooth = t => t * t * (3 - 2 * t);
-  let W = 0, H = 0, dpr = 1, R = 80, layers = [], haze = null, twinkles = [], planets = {}, font = 'monospace';
+  // the last frame kept, so each new one can be laid over it, half seen: a long exposure's blur
+  const gl = canvas.getContext('webgl2', { alpha:false, depth:false, stencil:false, antialias:false, preserveDrawingBuffer:true });
+  if (!gl) return;
+  const WALKERS = 3;
+  const LIMBS = 8;            // feet, arms, hips, trunk, shoulders, head (legs are drawn apart)
+  const PX = 3;               // px to a centimetre, in a window 1440 wide
+  const DEPTH = 140;          // cm the eye is below the glass
+  // two ways of going. cycle: seconds for two steps; stride: cm covered in them; stance: how
+  // much of its cycle a foot spends down; flat: when the sole has rolled flat; heelOff: when
+  // the heel starts to leave; strike: rad, the toes up as the foot lands; push: rad, the heel
+  // up as the toes leave; clear: cm the foot rises in mid-swing; kick: how early in the swing
+  // it's highest; lead: how far of a stride the foot lands ahead of the body; track: cm each
+  // foot falls to the side of the line; bob: cm the hips rise and fall (a runner's are
+  // lowest on a foot, not highest); lean: cm the chest is ahead of the hips; then the arms.
+  // A run has both feet off the glass between steps, lands nearer flat and under the body,
+  // and kicks the swinging heel up behind
+  const WALK = { cycle:[0.96, 1.18], stride:[165, 200], stance:0.62, flat:0.1, heelOff:0.4, strike:0.31,
+    push:0.8, clear:7, kick:1, lead:0.24, track:7, toeOut:[0.18, 0.32], hip:84, bob:3, lean:2, swing:24, hand:78 };
+  const RUN = { cycle:[0.68, 0.78], stride:[230, 280], stance:0.36, flat:0.05, heelOff:0.16, strike:0.1,
+    push:0.95, clear:36, kick:0.7, lead:0.14, track:4, toeOut:[0.08, 0.2], hip:80, bob:-5, lean:5, swing:34, hand:98 };
+  const RUNNERS = 0.3;        // how many of them run
+  const FOOT = 30;            // cm, heel to toe
+  const BALL = 0.68;          // where the ball of the foot is along it
+  const ANKLE_UP = 8;
+  const THIGH = 46, SHIN = 46;
+  const KNEE = 1;             // how much of a knee's bend shows
+  const HIP_WIDE = 9, TURN = 0.14, SWAY = 2.5;
+  const SHOULDER = 142, SHOULDER_WIDE = 19;
+  const REACH = 190;          // cm a body shows beyond its feet
+  const BLUR_PER_PX = 0.22, BLUR_ON_GLASS = 3.6;   // the shader's PENUMBRA and FROST, for the box (reach)
 
-  function sheet(w, h, scale){
-    const c = document.createElement('canvas');
-    c.width = Math.ceil(w * scale); c.height = Math.ceil(h * scale);
-    const g = c.getContext('2d');
-    g.scale(scale, scale);
-    return [c, g];
-  }
-  // a star: a dot, and the brighter ones a soft halo
-  function star(g, x, y, r, a, tint){
-    if (r > 1.3){
-      const halo = g.createRadialGradient(x, y, 0, x, y, r * 4);
-      halo.addColorStop(0, 'rgba(' + tint + ',' + (a * 0.35) + ')');
-      halo.addColorStop(1, 'rgba(' + tint + ',0)');
-      g.fillStyle = halo;
-      g.fillRect(x - r * 4, y - r * 4, r * 8, r * 8);
+  const VERTEX = `#version 300 es
+    void main(){
+      vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+      gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+    }`;
+  const FRAGMENT = `#version 300 es
+    precision highp float;
+    #define WALKERS ${WALKERS}
+    #define LIMBS ${LIMBS}
+    // cold light through frosted glass, after long-exposure photographs of people walking:
+    // bright in the middle, going steel blue to the edges; the figures blue-black, haloed in a
+    // cold blue where they blur
+    const vec3 LIGHT = vec3(0.955, 0.966, 0.978);
+    const vec3 EDGE = vec3(0.64, 0.7, 0.77);
+    const vec3 HAZE = vec3(0.58, 0.66, 0.76);
+    const vec3 INK = vec3(0.11, 0.16, 0.24);
+    const vec3 DEEP = vec3(0.012, 0.018, 0.032);  // where the weight is
+    const float PENUMBRA = 0.22;    // how much blur each px of height brings: frosted, so a lot, and the body melts into one (BLUR_PER_PX)
+    const float FROST = 3.6;        // cm of blur even on the glass (BLUR_ON_GLASS)
+    const float JOIN = 1.4;         // how softly the body's parts join: 1 adds them, higher nears the darkest; low, so a
+                                    // leg runs on into its hip and its shoe with no seam or gap
+    uniform vec4 uLimb[WALKERS * LIMBS * 3];  // its two ends on the glass; their heights, how solid and px to a cm; its form
+    uniform vec4 uLeg[WALKERS * 2 * 4];       // ankle and hip as seen; the curve's pull at the knee and px to a cm; at ankle, pull and hip how high (as blur) and how near (as size), and how solid at each end
+    uniform vec4 uFoot[WALKERS * 2];          // the end of the heel and of the toes, on the glass
+    uniform vec4 uRaised[WALKERS * 2];        // how high heel, ball and toes are, and which way is in
+    uniform vec4 uBox[WALKERS];               // all of a body's shadow, to skip the rest of the window
+    uniform float uSize[WALKERS];             // a foot's length, 0 for nobody there
+    uniform float uFade[WALKERS];             // how much of each shows, faded in and out at its walk's ends
+    uniform float uHeight;                    // the window, in drawn pixels
+    uniform float uRatio;                     // drawn pixels to a CSS pixel
+    uniform vec2 uMid;                        // the middle of the window, in CSS px
+    uniform float uZoom;                      // how big the glass shows (Home scroll zooms out)
+    uniform float uInk;                       // how much of the shadows shows (gone as it does)
+    uniform float uTrail;                     // how much of this frame goes over the last (1: all)
+    out vec4 colour;
+
+    float sq(float x){ return x * x; }   // pow() of a number below 0 is no number on some GPUs
+    // a limb's shadow, whole at both ends, as the body joins its parts: as wide as its form
+    // there, spread by its height and the frost, and paler for being spread
+    float limb(vec2 p, vec4 ends, vec4 look, vec4 form){
+      vec2 e = ends.zw - ends.xy;
+      float past = dot(p - ends.xy, e) / max(dot(e, e), 1e-4);
+      float along = clamp(past, 0.0, 1.0);
+      vec2 gap = p - ends.xy - e * along;
+      float wide = mix(form.x, form.y, along) + form.z * exp(-sq((along - form.w) / 0.28));
+      float height = mix(look.x, look.y, along);
+      float blur = PENUMBRA * height + FROST * look.w;
+      float s2 = wide * wide + blur * blur;
+      // darker the nearer the glass, as a leg is, so a lifted foot carries on from its ankle
+      float solid = look.z * (1.0 + 1.2 * exp(-height / (look.w * 5.0)));
+      return solid * wide * inversesqrt(s2) * exp(-dot(gap, gap) / (2.0 * s2));
     }
-    g.fillStyle = 'rgba(' + tint + ',' + a + ')';
-    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-  }
-  const TINTS = ['255,255,255', '255,255,255', '214,226,255', '190,208,255', '255,236,214'];
-
-  // the band of the galaxy, across the window at a tilt: a point near it, for the stars thickest there
-  const BAND = -0.42;              // rad
-  function nearBand(w, h, spread){
-    const along = rand(-0.75, 0.75) * Math.hypot(w, h), off = gauss() * spread;
-    return [w / 2 + Math.cos(BAND) * along - Math.sin(BAND) * off, h / 2 + Math.sin(BAND) * along + Math.cos(BAND) * off];
-  }
-
-  function build(){
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = innerWidth; H = innerHeight;
-    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    R = Math.max(56, Math.min(118, Math.min(W, H) * 0.1));
-    font = getComputedStyle(document.body).fontFamily || 'monospace';
-    const w = W + PAD * 2, h = H + PAD * 2, area = w * h;
-    // the haze: the band's glow and a few clouds of colour in it, soft enough at half size
-    const [hz, hg] = sheet(w, h, 0.5);
-    hg.save(); hg.translate(w / 2, h / 2); hg.rotate(BAND);
-    const glow = hg.createLinearGradient(0, -h * 0.32, 0, h * 0.32);
-    glow.addColorStop(0, 'rgba(90,100,170,0)');
-    glow.addColorStop(0.5, 'rgba(96,108,178,0.11)');
-    glow.addColorStop(1, 'rgba(90,100,170,0)');
-    hg.fillStyle = glow; hg.fillRect(-w, -h * 0.32, w * 2, h * 0.64);
-    hg.restore();
-    [['104,66,170', 0.17], ['40,120,150', 0.13], ['150,60,100', 0.08], ['70,90,190', 0.12]].forEach(function(c){
-      for (let i = 0; i < 2; i++){
-        const [x, y] = nearBand(w, h, h * 0.12), r = rand(0.18, 0.36) * Math.max(w, h);
-        const cloud = hg.createRadialGradient(x, y, 0, x, y, r);
-        cloud.addColorStop(0, 'rgba(' + c[0] + ',' + c[1] + ')');
-        cloud.addColorStop(1, 'rgba(' + c[0] + ',0)');
-        hg.fillStyle = cloud; hg.fillRect(x - r, y - r, r * 2, r * 2);
+    // a leg is one curve from the ankle through the knee to the hip, thin and thick along it as
+    // a leg is: a slim ankle, the calf bulging below a narrower knee, the thigh filling out
+    // to the hip, so the knee bends rather than two pieces meeting there and doubling up. It's
+    // drawn in short pieces, each fading in at its start and out at its end over its own
+    // blur, the way the next fades in, so that between them they make exactly one whole
+    const vec4 SHIN_FORM = vec4(2.8, 4.4, 1.8, 0.62);
+    const vec4 THIGH_FORM = vec4(4.6, 8.0, 0.8, 0.55);
+    const int PIECES = 8;
+    float swell(vec4 form, float x){
+      return mix(form.x, form.y, x) + form.z * exp(-sq((x - form.w) / 0.25));
+    }
+    float bez(vec3 k, float t){ return mix(mix(k.x, k.y, t), mix(k.y, k.z, t), t); }
+    float leg(vec2 p, vec4 ends, vec4 bend, vec4 high, vec4 near){
+      float ink = 0.0;
+      vec2 a = ends.xy;
+      float lift = high.x;
+      for (int k = 1; k <= PIECES; k++){
+        float t0 = float(k - 1) / float(PIECES), t1 = float(k) / float(PIECES);
+        vec2 b = mix(mix(ends.xy, bend.xy, t1), mix(bend.xy, ends.zw, t1), t1);
+        float rise = bez(high.xyz, t1);
+        vec2 e = b - a;
+        float span = max(length(e), 1e-3);
+        float past = dot(p - a, e) / (span * span);
+        float along = clamp(past, 0.0, 1.0);
+        vec2 gap = p - a - e * along;
+        float t = mix(t0, t1, along);
+        float form = mix(swell(SHIN_FORM, clamp(t * 2.0, 0.0, 1.0)), swell(THIGH_FORM, clamp(t * 2.0 - 1.0, 0.0, 1.0)), smoothstep(0.42, 0.58, t));
+        float wide = bend.z * bez(near.xyz, t) * form;
+        float blur = PENUMBRA * mix(lift, rise, along) + FROST * bend.z;
+        float r = inversesqrt(wide * wide + blur * blur);
+        // whole at both ends: down into the foot and up into the hips
+        float part = k == 1 ? 1.0 : smoothstep(-1.1, 1.1, past * span * r);
+        if (k < PIECES) part -= smoothstep(-1.1, 1.1, (past - 1.0) * span * r);
+        // and lighter down by the shoe, coming in up the shin: it meets the shoe and blends into
+        // it without pooling into a shadow round it
+        float solid = mix(high.w, near.w, smoothstep(0.2, 0.8, t)) * (0.5 + 0.5 * smoothstep(0.0, 0.32, t));
+        ink += part * solid * wide * r * exp(-dot(gap, gap) * r * r / 2.0);
+        a = b;
+        lift = rise;
       }
-    });
-    haze = hz;
-    // the stars, far to near: many and faint, then fewer, bigger and brighter
-    const KINDS = [[area / 1500, 0.35, 0.9, 0.18, 0.65, 0.6], [area / 9000, 0.6, 1.3, 0.45, 0.9, 0.35], [area / 42000, 1.0, 1.9, 0.75, 1, 0.15]];
-    twinkles = [];
-    layers = KINDS.map(function(k, depth){
-      const [c, g] = sheet(w, h, dpr);
-      for (let i = 0; i < k[0]; i++){
-        const banded = Math.random() < k[5];
-        const [x, y] = banded ? nearBand(w, h, h * 0.13) : [Math.random() * w, Math.random() * h];
-        const r = rand(k[1], k[2]) * (Math.random() < 0.04 ? 1.6 : 1);
-        const a = rand(k[3], k[4]), tint = TINTS[(Math.random() * TINTS.length) | 0];
-        star(g, x, y, r, a, tint);
-        if (depth && Math.random() < 0.12) twinkles.push({ x:x, y:y, r:r * 1.1, depth:depth, tint:tint, ph:rand(0, 6.28), sp:rand(0.6, 2.2) });
-      }
-      return c;
-    });
-    // the planets, each lit from the middle of the window, so its lit side faces in
-    planets = {};
-    canvas.doors.forEach(function(d){ planets[d.name] = planet(d); });
-  }
-
-  function planet(d){
-    const look = LOOK[d.name] || ['#111', '#999'];
-    const size = R * 3.4, [c, g] = sheet(size, size, dpr), m = size / 2;
-    const len = Math.hypot(d.dir[0], d.dir[1]) || 1, lx = -d.dir[0] / len, ly = -d.dir[1] / len;
-    // the atmosphere, a thin glow round it
-    const air = g.createRadialGradient(m, m, R * 0.96, m, m, R * 1.32);
-    air.addColorStop(0, hexA(look[1], 0.38)); air.addColorStop(1, hexA(look[1], 0));
-    g.fillStyle = air; g.fillRect(0, 0, size, size);
-    g.save();
-    g.beginPath(); g.arc(m, m, R, 0, Math.PI * 2); g.clip();
-    const body = g.createRadialGradient(m + lx * R * 0.45, m + ly * R * 0.45, R * 0.05, m, m, R * 1.05);
-    body.addColorStop(0, look[1]); body.addColorStop(0.55, mix(look[1], look[0], 0.55)); body.addColorStop(1, look[0]);
-    g.fillStyle = body; g.fillRect(m - R, m - R, R * 2, R * 2);
-    // bands across it, faint, at a slight tilt
-    g.translate(m, m); g.rotate(0.35 * (d.dir[0] || 1));
-    for (let i = 0; i < 7; i++){
-      g.fillStyle = hexA(i % 2 ? look[0] : look[1], rand(0.05, 0.14));
-      g.fillRect(-R, -R + (i + rand(0, 0.6)) * (R * 2 / 7), R * 2, rand(0.06, 0.16) * R);
+      return ink;
     }
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // night side: the far half falls away into shadow
-    const night = g.createRadialGradient(m + lx * R * 0.6, m + ly * R * 0.6, R * 0.5, m + lx * R * 0.6, m + ly * R * 0.6, R * 1.9);
-    night.addColorStop(0, 'rgba(0,0,0,0)'); night.addColorStop(1, 'rgba(2,3,8,0.92)');
-    g.fillStyle = night; g.fillRect(0, 0, size, size);
-    g.restore();
-    if (look[2] === 'ring'){
-      g.save(); g.translate(m, m); g.rotate(-0.38); g.scale(1, 0.26);
-      g.lineWidth = R * 0.09; g.strokeStyle = hexA(look[1], 0.55);
-      g.beginPath(); g.arc(0, 0, R * 1.42, Math.PI * 1.02, Math.PI * 1.98, true); g.stroke();
-      g.lineWidth = R * 0.035; g.strokeStyle = hexA('#ffffff', 0.25);
-      g.beginPath(); g.arc(0, 0, R * 1.6, Math.PI * 1.02, Math.PI * 1.98, true); g.stroke();
-      g.restore();
+    // a smooth union: the nearer of two shapes, the seam between them rounded over k
+    float smin(float a, float b, float k){ float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
+    // how far outside an ellipse (roughly, in its smaller radius's units)
+    float ell(vec2 q, vec2 c, vec2 r){ return (length((q - c) / r) - 1.0) * min(r.x, r.y); }
+    float capsule(vec2 q, vec2 a, vec2 b, float r0, float r1){
+      vec2 e = b - a;
+      float t = clamp(dot(q - a, e) / dot(e, e), 0.0, 1.0);
+      return length(q - a - e * t) - mix(r0, r1, t);
     }
-    return { sheet:c, size:size, look:look };
-  }
-  function hexA(hex, a){
-    const n = parseInt(hex.slice(1), 16);
-    return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
-  }
-  function mix(h1, h2, t){
-    const a = parseInt(h1.slice(1), 16), b = parseInt(h2.slice(1), 16);
-    const ch = s => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t);
-    return 'rgb(' + ch(16) + ',' + ch(8) + ',' + ch(0) + ')';
-  }
-
-  // a shooting star now and then, somewhere in the upper sky, going down and across
-  let meteor = null, nextMeteor = performance.now() + rand(3500, 7000);
-  function newMeteor(){
-    const left = Math.random() < 0.5;
-    return { x:rand(0.15, 0.85) * W, y:rand(0.05, 0.45) * H, vx:(left ? -1 : 1) * rand(700, 1000), vy:rand(260, 420), t:0, life:rand(0.6, 0.9) };
-  }
-
-  const cam = { x:0, y:0 };
-  let doorsKey = '';
-  function paint(now, dt){
-    const view = canvas.view, aim = canvas.aim;
-    // the planets to show (Space may set them after this starts)
-    const key = canvas.doors.map(d => d.name).join();
-    if (key !== doorsKey){ doorsKey = key; planets = {}; canvas.doors.forEach(d => { planets[d.name] = planet(d); }); }
-    if (!calm){
-      const k = 1 - Math.exp(-dt / FOLLOW);
-      cam.x += (aim.x - cam.x) * k; cam.y += (aim.y - cam.y) * k;
+    // a shoe's sole pressed on frosted glass, from below: the forepart a long dark oval with a
+    // rounded toe, reaching a little past where the toes would be, the heel a smaller one
+    // apart from it, and between them the waist, held off the glass by the arch, only a paler
+    // shadow. All one colour, soft only at the edge; the heel leaving first as it lifts, the
+    // toe last. Measured in foot lengths from the heel, y running towards the big toe's side
+    float sole(vec2 p, vec4 ends, vec4 raised, float size){
+      vec2 axis = ends.zw - ends.xy;
+      float span = max(dot(axis, axis), 1e-4);
+      vec2 q = vec2(dot(p - ends.xy, axis) / span, dot(p - ends.xy, vec2(-axis.y, axis.x)) * inversesqrt(span) / size * raised.w);
+      // nothing past a foot and a half from the heel (measured on the window: a shoe tipped up
+      // looks short, and a bound in its own lengths would cut straight across it)
+      vec2 off = p - (ends.xy + ends.zw) * 0.5;
+      if (dot(off, off) > sq(1.5 * size) || abs(q.y) > 0.9) return 0.0;
+      // a shoe's curve: the outer edge bowing out a little, the toe turned in
+      float arc = 0.05 * (sq((q.x - 0.5) / 0.5) - 0.6);
+      vec2 qc = vec2(q.x, q.y - arc);
+      // one smooth piece, a sneaker's sole: the forepart broad and fully rounded at the toe, the
+      // heel rounded, and between them the waist, its outer edge near straight and its inner
+      // one drawn in deep under the arch; the parts run into each other on smooth curves
+      float fore = ell(qc, vec2(0.71, 0.01), vec2(0.3, 0.2));
+      float heel = ell(qc, vec2(0.18, -0.01), vec2(0.18, 0.15));
+      float waist = ell(qc, vec2(0.44, -0.045), vec2(0.26, 0.13));
+      float shoe = smin(smin(fore, heel, 0.06), waist, 0.05);
+      // how high each end is: the heel leaving first, the toe last; the sole stiff between
+      float hHeel = raised.x, hFore = mix(raised.y, raised.z, 0.45);
+      float h = mix(hHeel, hFore, smoothstep(0.15, 0.7, q.x));
+      // a soft edge, feathering out into the leg's haze, without a ring of shadow round it;
+      // softening more as it lifts
+      float soft = 0.03 + 0.3 * h / size;
+      float press = (1.0 - smoothstep(-soft * 0.6, soft * 1.4, shoe)) * exp(-h / (size * 0.12));
+      return 1.6 * press;
     }
-    const ink = clamp01(view.ink), sky = DIM + (1 - DIM) * ink;
-    const out = 1 - clamp01((view.zoom - 0.12) / 0.88);      // 0 at the top, 1 all the way down
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = SKY; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // the layers, each slid against the aim by its own depth
-    ctx.globalAlpha = sky;
-    ctx.drawImage(haze, -PAD - cam.x * DRIFT[0] * 0.6, -PAD - cam.y * DRIFT[0] * 0.6, W + PAD * 2, H + PAD * 2);
-    layers.forEach(function(layer, i){
-      ctx.drawImage(layer, -PAD - cam.x * DRIFT[i], -PAD - cam.y * DRIFT[i], W + PAD * 2, H + PAD * 2);
-    });
-    if (!calm){
-      const t = now / 1000;
-      twinkles.forEach(function(s){
-        const a = Math.max(0, Math.sin(t * s.sp + s.ph)) * 0.75;
-        if (a < 0.05) return;
-        ctx.globalAlpha = sky * a;
-        ctx.fillStyle = 'rgb(' + s.tint + ')';
-        const x = s.x - PAD - cam.x * DRIFT[s.depth], y = s.y - PAD - cam.y * DRIFT[s.depth];
-        ctx.fillRect(x - s.r * 2.2, y - 0.5, s.r * 4.4, 1);
-        ctx.fillRect(x - 0.5, y - s.r * 2.2, 1, s.r * 4.4);
-      });
-      if (!meteor && now > nextMeteor) meteor = newMeteor();
-      if (meteor){
-        meteor.t += dt;
-        const p = meteor.t / meteor.life;
-        if (p >= 1){ meteor = null; nextMeteor = now + rand(5000, 11000); }
-        else {
-          const x = meteor.x + meteor.vx * meteor.t, y = meteor.y + meteor.vy * meteor.t;
-          const tail = ctx.createLinearGradient(x, y, x - meteor.vx * 0.12, y - meteor.vy * 0.12);
-          tail.addColorStop(0, 'rgba(255,255,255,' + (Math.sin(p * Math.PI) * 0.9) + ')');
-          tail.addColorStop(1, 'rgba(255,255,255,0)');
-          ctx.globalAlpha = sky; ctx.strokeStyle = tail; ctx.lineWidth = 1.2;
-          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - meteor.vx * 0.12, y - meteor.vy * 0.12); ctx.stroke();
+    float noise(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+
+    void main(){
+      vec2 p = vec2(gl_FragCoord.x, uHeight - gl_FragCoord.y) / uRatio;
+      p = uMid + (p - uMid) / uZoom;
+      float ink = 0.0;
+      for (int i = 0; i < WALKERS; i++){
+        vec4 box = uBox[i];
+        if (uSize[i] <= 0.0 || p.x < box.x || p.y < box.y || p.x > box.z || p.y > box.w) continue;
+        // one body, not pieces: wherever its parts meet, feet and legs, thighs, hips and trunk,
+        // added up they'd pile into dark knots and show their seams; instead they're joined
+        // softly, as one form, nearly the darkest of them there and no more. (max(): a
+        // rounding below 0 would be no number at all to pow())
+        float body = 0.0;
+        for (int l = 0; l < LIMBS; l++){
+          int at = (i * LIMBS + l) * 3;
+          body += pow(max(limb(p, uLimb[at], uLimb[at + 1], uLimb[at + 2]), 0.0), JOIN);
         }
+        for (int l = 0; l < 2; l++){
+          int at = (i * 2 + l) * 4;
+          body += pow(max(leg(p, uLeg[at], uLeg[at + 1], uLeg[at + 2], uLeg[at + 3]), 0.0), JOIN);
+          body += pow(max(sole(p, uFoot[i * 2 + l], uRaised[i * 2 + l], uSize[i]), 0.0), JOIN);
+        }
+        ink += pow(body, 1.0 / JOIN) * uFade[i];
       }
-    }
-    // the planets, half beyond their edges, coming in as they're aimed at, further as they're
-    // locked on, and going back out as the page scrolls on
-    ctx.globalAlpha = 1;
-    canvas.doors.forEach(function(d){
-      const p = planets[d.name]; if (!p) return;
-      const lock = aim.to === d.name ? smooth(clamp01(aim.lock)) : 0;
-      const [dx, dy] = d.dir;
-      const beyond = (dy < 0 && !dx ? 0.82 : 0.34) + out * 1.5 - lock * 0.3;   // the top one's up past the header
-      const cx = W / 2 + dx * (W / 2 + R * beyond) - cam.x * PLANET_DRIFT;
-      const cy = H / 2 + dy * (H / 2 + R * beyond) - cam.y * PLANET_DRIFT;
-      const s = (1 + lock * 0.1) * p.size;
-      ctx.globalAlpha = ink;
-      if (lock > 0){
-        const r = R * (1.5 + lock * 0.5);
-        const halo = ctx.createRadialGradient(cx, cy, R * 0.8, cx, cy, r);
-        halo.addColorStop(0, hexA(p.look[1], 0.35 * lock)); halo.addColorStop(1, hexA(p.look[1], 0));
-        ctx.fillStyle = halo; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
-      }
-      ctx.drawImage(p.sheet, cx - s / 2, cy - s / 2, s, s);
-      // its name, just inside the window from it (the bottom one's beside it, clear of the
-      // scroll cue), brighter while it's locked on
-      const len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
-      const gap = R * (1 + lock * 0.1) + 16;
-      let tx = cx - ux * gap, ty = cy - uy * gap;
-      if (dy > 0 && !dx){ tx = cx + R * 0.95 + 14; ty = H - 18; }
-      tx = Math.min(W - 16, Math.max(16, tx)); ty = Math.min(H - 16, Math.max(16, ty));
-      ctx.font = '500 11px ' + font;
-      ctx.textAlign = dy > 0 && !dx ? 'left' : dx > 0 ? 'right' : dx < 0 ? 'left' : 'center';
-      ctx.textBaseline = dy > 0 ? 'bottom' : dy < 0 ? 'top' : 'middle';
-      ctx.fillStyle = 'rgba(230,234,242,' + (0.42 + lock * 0.58) * ink + ')';
-      ctx.fillText(d.label, tx, ty);
-    });
-    ctx.globalAlpha = 1;
+      ink *= uInk * 1.35;
+      // the light: brightest a little above the middle, falling off to the edges and corners
+      vec2 uv = gl_FragCoord.xy / vec2(uMid.x * 2.0 * uRatio, uHeight);
+      float fall = smoothstep(0.25, 1.05, length((uv - vec2(0.5, 0.56)) * vec2(1.25, 1.0)));
+      vec3 c = mix(LIGHT, EDGE, fall * 0.85);
+      // the haze comes quickly and the figure darkens early, so a whole body reads, not only
+      // what's pressed on the glass
+      c = mix(c, HAZE, 1.0 - exp(-ink * 3.2));
+      c = mix(c, INK, smoothstep(0.22, 0.95, ink));
+      c = mix(c, DEEP, smoothstep(0.8, 1.9, ink));
+      // the frost itself: a fine grain that stays put as the shadows pass behind it
+      c *= 1.0 + (noise(floor(gl_FragCoord.xy / uRatio) * 1.37 + 3.1) - 0.5) * 0.022;
+      // a triangular dither of two noises, so the long soft gradients don't band into steps
+      colour = vec4(c + (noise(gl_FragCoord.xy) + noise(gl_FragCoord.xy + vec2(17.0, 59.0)) - 1.0) / 255.0, uTrail);
+    }`;
+
+  function compile(type, source){
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    return shader;
+  }
+  const program = gl.createProgram();
+  gl.attachShader(program, compile(gl.VERTEX_SHADER, VERTEX));
+  gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAGMENT));
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+  gl.useProgram(program);
+  gl.bindVertexArray(gl.createVertexArray());
+  const at = name => gl.getUniformLocation(program, name);
+  const u = { limb:at('uLimb'), leg:at('uLeg'), foot:at('uFoot'), raised:at('uRaised'), box:at('uBox'), size:at('uSize'), height:at('uHeight'), ratio:at('uRatio'), mid:at('uMid'), zoom:at('uZoom'), ink:at('uInk'), trail:at('uTrail'), fade:at('uFade') };
+  // each frame laid over the last by its own share (uTrail), the rest the last frame showing
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  let sharp = true;               // the next frame drawn whole: the first, and after a resize
+  // how much of the glass shows and how dark its shadows are: Home scroll sets these
+  canvas.view = { zoom:1, ink:1 };
+
+  let strip = null;
+  // drawn at the screen's own pixels (a Retina screen's two to a CSS pixel), so nothing is
+  // stretched and soft from a smaller canvas
+  function fit(){
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(innerWidth * ratio);
+    canvas.height = Math.round(innerHeight * ratio);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.uniform1f(u.height, canvas.height);
+    gl.uniform1f(u.ratio, ratio);
+    gl.uniform2f(u.mid, innerWidth / 2, innerHeight / 2);
+    strip = null;
+    sharp = true;
   }
 
-  build();
-  let last = 0;
-  window.addEventListener('resize', function(){ build(); if (calm) paint(performance.now(), 0); });
+  const between = (a, b) => a + Math.random() * (b - a);
+  const smooth = t => t * t * (3 - 2 * t);
+  const clamp01 = t => Math.min(1, Math.max(0, t));
+  const mix = (a, b, t) => a + (b - a) * t;
+  const add = (a, b, by) => a.map((v, n) => v + b[n] * by);
+  const length = a => Math.hypot(a[0], a[1], a[2]);
+
+  // a straight line through somewhere in the window, from beyond one edge to beyond another
+  function walk(from){
+    const px = PX * between(0.9, 1.1) * innerWidth / 1440;
+    const angle = between(0, Math.PI * 2);
+    const way = [Math.cos(angle), Math.sin(angle)];
+    // the glass as much of it shows now (zoomed out, more than the window), so they always
+    // come in from beyond what's seen
+    const z = canvas.view.zoom, size = [innerWidth / z, innerHeight / z];
+    const lo = [(innerWidth - size[0]) / 2, (innerHeight - size[1]) / 2];
+    const rel = [between(0.1, 0.9) * size[0], between(0.15, 0.9) * size[1]];
+    const through = [lo[0] + rel[0], lo[1] + rel[1]];
+    const ahead = Math.min(...[0, 1].map(n => way[n] > 0 ? (size[n] - rel[n]) / way[n] : -rel[n] / (way[n] || 1e-6)));
+    const behind = Math.min(...[0, 1].map(n => way[n] > 0 ? rel[n] / way[n] : (rel[n] - size[n]) / (way[n] || 1e-6)));
+    const margin = REACH * px;
+    const gait = Math.random() < RUNNERS ? RUN : WALK;
+    return {
+      from:from,
+      zoom:z,
+      px:px,
+      gait:gait,
+      seed:between(0, 100),
+      stride:between(gait.stride[0], gait.stride[1]),
+      cycle:between(gait.cycle[0], gait.cycle[1]),
+      toeOut:between(gait.toeOut[0], gait.toeOut[1]),
+      drift:between(6, 26),
+      way:way,
+      side:[-way[1], way[0]],
+      start:[through[0] - way[0] * (behind + margin), through[1] - way[1] * (behind + margin)],
+      length:behind + ahead + margin * 2
+    };
+  }
+  // how much smaller a thing this high looks to the eye below the glass
+  const near = height => DEPTH / (DEPTH + Math.max(0, height));
+  // from [along the line, to its side, height], in cm, to where the eye below the glass sees
+  // it, in px: the higher, the nearer the middle of the window
+  function cast(w, p){
+    const side = p[1] + w.drift * Math.sin(p[0] * 0.012 + w.seed);   // their wandering
+    const x = w.start[0] + (w.way[0] * p[0] + w.side[0] * side) * w.px;
+    const y = w.start[1] + (w.way[1] * p[0] + w.side[1] * side) * w.px;
+    // zoomed out (Home scroll), a walker is far out on the glass, and the full pull to the
+    // middle would stretch the body out towards it: the pull goes with the zoom, so a body
+    // keeps its shape at any zoom and only gets smaller
+    const s = 1 - canvas.view.zoom * (1 - near(p[2]));
+    return [innerWidth / 2 + (x - innerWidth / 2) * s, innerHeight / 2 + (y - innerHeight / 2) * s];
+  }
+  // the same small difference every time for a given step of a given walker, from -1 to 1
+  function shake(w, n){
+    const x = Math.sin((n + w.seed) * 127.1) * 43758.5453;
+    return (x - Math.floor(x)) * 2 - 1;
+  }
+
+  // foot 0 or 1, its cycle having reached this far: heel, toes and ankle
+  function foot(w, which, cycle){
+    const g = w.gait;
+    const turn = cycle + which * 0.5;
+    const k = Math.floor(turn), u = turn - k;
+    const plant = n => (n - which * 0.5 + g.lead) * w.stride + shake(w, n * 2 + which) * 3;
+    const track = n => g.track + shake(w, n * 2 + which + 0.5) * 1.8;
+    const peelAlong = plant(k) + BALL * FOOT * (1 - Math.cos(g.push));
+    const peelHeight = BALL * FOOT * Math.sin(g.push);
+    let along, height, pitch, wide = track(k);
+    if (u < g.flat){ along = plant(k); height = 0; pitch = g.strike * (1 - smooth(u / g.flat)); }
+    else if (u < g.heelOff){ along = plant(k); height = 0; pitch = 0; }
+    else if (u < g.stance){
+      // over the ball of the foot, which stays where it is
+      pitch = -g.push * smooth((u - g.heelOff) / (g.stance - g.heelOff));
+      along = plant(k) + BALL * FOOT * (1 - Math.cos(pitch));
+      height = BALL * FOOT * Math.sin(-pitch);
+    } else {
+      // a runner's foot rises first, behind, and only then comes through
+      const v = (u - g.stance) / (1 - g.stance);
+      along = mix(peelAlong, plant(k + 1), smooth(Math.pow(v, 2 - g.kick)));
+      height = peelHeight * (1 - v) * (1 - v) + g.clear * Math.sin(Math.PI * Math.pow(v, g.kick)) * (1 - 0.4 * v);
+      pitch = mix(-g.push, g.strike, smooth(v));
+      wide = mix(track(k), track(k + 1), smooth(v));
+    }
+    const out = which ? 1 : -1;
+    const c = Math.cos(pitch), s = Math.sin(pitch);
+    // toes turned out a little
+    const at = by => [along + FOOT * by * c, out * (wide + FOOT * by * w.toeOut), Math.max(0, height + FOOT * by * s)];
+    return {
+      out:out,
+      heel:at(0),
+      ball:at(BALL),
+      toes:at(1),
+      ankle:[along + FOOT * 0.2 * c - ANKLE_UP * s, out * wide, height + FOOT * 0.2 * s + ANKLE_UP * c]
+    };
+  }
+  // the knee between a hip and an ankle, bending the way the body is going
+  function knee(hip, ankle){
+    const reach = add(ankle, hip, -1);
+    const d = Math.min(length(reach), THIGH + SHIN - 0.01);
+    const down = reach.map(v => v / (length(reach) || 1));
+    const a = (THIGH * THIGH - SHIN * SHIN + d * d) / (2 * d);
+    const bend = Math.sqrt(Math.max(0, THIGH * THIGH - a * a));
+    const forward = add([1, 0, 0], down, -down[0]);
+    return add(add(hip, down, a), forward, KNEE * bend / (length(forward) || 1));
+  }
+
+  const limbs = new Float32Array(WALKERS * LIMBS * 12);
+  const legs = new Float32Array(WALKERS * 2 * 16);
+  const soles = new Float32Array(WALKERS * 8);
+  const raised = new Float32Array(WALKERS * 8);
+  const boxes = new Float32Array(WALKERS * 4);
+  const sizes = new Float32Array(WALKERS);
+  // each walker faded in over the first of its way and out over the last, so that wherever
+  // its way starts and ends (zoomed out, that can be in sight), it never just appears or goes
+  const fades = new Float32Array(WALKERS);
+  const FADE_ENDS = 0.18;
+  // the form of a limb, in cm: wide at each end, and what it swells by, and where (a leg's
+  // is in the shader)
+  const SMUDGE = [3.5, 4.5, 0, 0.5];      // as broad as the foot, which it is
+  const HIPS = [7, 7, 0, 0.5], TRUNK = [8, 11, -1.5, 0.4], YOKE = [5, 5, 0, 0.5], ARM = [3, 2, 0.8, 0.25], HEAD = [5, 6, 1, 0.5];
+  function place(w, i, now){
+    const seconds = (now - w.from) / 1000;
+    const cycle = seconds / w.cycle + 0.02 * Math.sin(seconds * 0.9 + w.seed);   // never quite even
+    const along = cycle * w.stride;
+    const swing = Math.PI * 2 * cycle;
+    const g = w.gait;
+    const pelvis = [along, -SWAY * Math.sin(swing), g.hip - g.bob * Math.cos(swing * 2)];
+    const turn = TURN * Math.cos(swing);
+    const chest = [along + g.lean, pelvis[1] * 0.5, SHOULDER - (84 - g.hip) - g.bob * Math.cos(swing * 2)];
+    let slot = i * LIMBS, left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    // the box round all of a body's shadow, which the shader skips outside of, wide enough that
+    // the blur has faded to nothing by its edge, however high a part is: 3.2 of its spread (the
+    // shader's PENUMBRA and FROST) and a broad limb's width beyond it. Any less and a body's
+    // haze is cut off along a straight line, and is dropped as out of sight while it still shows
+    function reach(from, to, height){
+      const spread = 3.2 * (BLUR_PER_PX * height * w.px + BLUR_ON_GLASS * w.px) + 12 * w.px;
+      left = Math.min(left, from[0] - spread, to[0] - spread);
+      right = Math.max(right, from[0] + spread, to[0] + spread);
+      top = Math.min(top, from[1] - spread, to[1] - spread);
+      bottom = Math.max(bottom, from[1] + spread, to[1] + spread);
+    }
+    // the further up, the smaller it looks, and its blur with it
+    function stroke(a, b, form, solid){
+      const from = cast(w, a), to = cast(w, b), sa = near(a[2]), sb = near(b[2]);
+      limbs.set([from[0], from[1], to[0], to[1], a[2] * w.px * sa, b[2] * w.px * sb, solid, w.px,
+        form[0] * w.px * sa, form[1] * w.px * sb, form[2] * w.px * (sa + sb) / 2, form[3]], slot * 12);
+      slot++;
+      reach(from, to, Math.max(a[2], b[2]));
+    }
+    const hips = [], shoulders = [];
+    [foot(w, 0, cycle), foot(w, 1, cycle)].forEach(function(f, n){
+      const hip = [pelvis[0] + f.out * -HIP_WIDE * Math.sin(turn), pelvis[1] + f.out * HIP_WIDE, pelvis[2]];
+      // the curve's pull, set so that it passes through the knee, as seen, halfway along;
+      // how high (as blur) and how near (as size) go along it the same way
+      const joint = knee(hip, f.ankle);
+      const from = cast(w, f.ankle), by = cast(w, joint), to = cast(w, hip);
+      const pull = (a, b, c) => 2 * b - (a + c) / 2;
+      const blur = p3 => p3[2] * w.px * near(p3[2]);
+      legs.set([from[0], from[1], to[0], to[1],
+        pull(from[0], by[0], to[0]), pull(from[1], by[1], to[1]), w.px, 0,
+        blur(f.ankle), pull(blur(f.ankle), blur(joint), blur(hip)), blur(hip), 0.55,
+        near(f.ankle[2]), pull(near(f.ankle[2]), near(joint[2]), near(hip[2])), near(hip[2]), 0.44], (i * 2 + n) * 16);
+      reach(from, to, hip[2]);
+      reach(by, by, joint[2]);
+      // the foot off the glass once had a smudge of its own here; in shoes it only ever poked out
+      // of the sole, so it's drawn at nothing (its slot kept): the sole's own blur does it now
+      stroke(f.heel, f.toes, SMUDGE, 0);
+      // the print is the whole foot laid flat on the glass under its ball, never the heel and
+      // toes where they are: rolling over the ball, the heel rises and the toes tip down,
+      // which would squeeze the print shorter, as if it folded in half. A foot bends at the
+      // ball and its heel just leaves the glass; only the heights say what's still down
+      const flat = by => [f.ball[0] + FOOT * (by - BALL), f.ball[1] + f.out * FOOT * (by - BALL) * w.toeOut, 0];
+      const heel = cast(w, flat(0)), toes = cast(w, flat(1));
+      soles.set([heel[0], heel[1], toes[0], toes[1]], (i * 2 + n) * 4);
+      raised.set([f.heel[2] * w.px, f.ball[2] * w.px, f.toes[2] * w.px, -f.out], (i * 2 + n) * 4);
+      // each arm goes with the other leg, and the shoulders turn against the hips
+      const shoulder = [chest[0] + f.out * SHOULDER_WIDE * Math.sin(turn), chest[1] + f.out * SHOULDER_WIDE, chest[2]];
+      stroke(shoulder, [chest[0] + f.out * g.swing * Math.cos(swing), shoulder[1] + f.out * 3, g.hand], ARM, 0.22);
+      hips.push(hip);
+      shoulders.push(shoulder);
+    });
+    stroke(hips[0], hips[1], HIPS, 0.26);
+    stroke(pelvis, chest, TRUNK, 0.26);
+    stroke(shoulders[0], shoulders[1], YOKE, 0.16);
+    stroke([chest[0], chest[1], chest[2] + 10], [chest[0], chest[1], chest[2] + 28], HEAD, 0.16);
+    boxes.set([left, top, right, bottom], i * 4);
+    sizes[i] = FOOT * w.px;
+    const u = clamp01(along * w.px / w.length);
+    fades[i] = smooth(clamp01(u / FADE_ENDS)) * smooth(clamp01((1 - u) / FADE_ENDS));
+    return along * w.px > w.length;
+  }
+  // the blur: each frame over the last by 1 - e^(-dt / 14ms), so it's the same at any rate;
+  // short, only a trace, so what moves smears softly rather than beading into copies of itself
+  function paint(dt){
+    gl.uniform1f(u.trail, sharp || !dt ? 1 : 1 - Math.exp(-dt / 14));
+    sharp = false;
+    gl.uniform4fv(u.limb, limbs);
+    gl.uniform4fv(u.leg, legs);
+    gl.uniform4fv(u.foot, soles);
+    gl.uniform4fv(u.raised, raised);
+    gl.uniform4fv(u.box, boxes);
+    gl.uniform1fv(u.size, sizes);
+    gl.uniform1fv(u.fade, fades);
+    gl.uniform1f(u.zoom, canvas.view.zoom);
+    gl.uniform1f(u.ink, canvas.view.ink);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  // header letters over a shadow go white: the green of what's just been drawn tells,
+  // red having next to none. Only worth reading while a shadow reaches the header
+  const header = document.querySelector('header');
+  function tint(){
+    const ratio = canvas.width / innerWidth;
+    const w = canvas.width, h = Math.min(canvas.height, Math.ceil(header.getBoundingClientRect().bottom * ratio));
+    strip = strip || new Uint8Array(w * h * 4);
+    gl.readPixels(0, canvas.height - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, strip);
+    let letters = header.querySelectorAll('.home-ch, #bkk-time > [aria-hidden], .time-badge .dot');
+    if (letters.length < 2) letters = header.querySelectorAll('.home-name, .home-nav, #bkk-time, .time-badge .dot');
+    letters.forEach(function(el){
+      const r = el.getBoundingClientRect();
+      const x = Math.min(w - 1, Math.round((r.left + r.right) / 2 * ratio));
+      const y = Math.max(0, h - 1 - Math.round((r.top + r.bottom) / 2 * ratio));
+      const green = strip[(y * w + x) * 4 + 1];
+      if (el._over ? green > 120 : green < 90){
+        el._over = !el._over;
+        el.style[el.classList.contains('dot') ? 'backgroundColor' : 'color'] = el._over ? '#fff' : '';
+      }
+    });
+  }
+
+  fit();
+  const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const walkers = [];
+  const begun = performance.now();
+  for (let i = 0; i < WALKERS; i++) walkers.push(walk(begun + i * between(1200, 1900)));
+  if (calm){
+    // the middle of the walk, whichever line it is
+    const still = () => { walkers.forEach(function(w, i){ place(w, i, w.from + w.length / 2 / w.px / w.stride * w.cycle * 1000); }); paint(); tint(); };
+    still();
+    window.addEventListener('resize', function(){ fit(); still(); });
+    return;
+  }
+  window.addEventListener('resize', fit);
+  // whether any of a body's shadow is on the glass as much of it shows at zoom z
+  function seen(i, z){
+    const mx = innerWidth / 2, my = innerHeight / 2;
+    const b = boxes.subarray ? boxes.subarray(i * 4, i * 4 + 4) : boxes.slice(i * 4, i * 4 + 4);
+    return !(b[2] < mx - mx / z || b[0] > mx + mx / z || b[3] < my - my / z || b[1] > my + my / z);
+  }
+  // their own clock, stopped while they're hidden, so they carry on from where they were;
+  // a long gap between frames (a hidden tab) doesn't count either
+  let clock = begun, last = begun, tick = 0, reached = false;
   (function frame(now){
     requestAnimationFrame(frame);
-    const dt = last ? Math.min((now - last) / 1000, 0.05) : 1 / 60;
+    const passed = Math.min(now - last, 100);
     last = now;
-    // home away in a room, or a pop-up over it: the sky waits
-    if (html.classList.contains('away') || html.classList.contains('steps-off') || document.hidden) return;
-    paint(now, dt);
-  })(performance.now());
+    // hidden, or home panned away to another room ("Space"): they wait
+    if (html.classList.contains('steps-off') || html.classList.contains('away')) return;
+    clock += passed;
+    // one who set off across glass zoomed further out than it now shows has far to go, out of
+    // sight: once out of sight, start again, across the glass as it shows now
+    const z = canvas.view.zoom;
+    walkers.forEach(function(w, i){
+      sizes[i] = 0;             // not on the glass yet, or waiting
+      if (clock < w.from){
+        if (Math.abs(w.zoom - z) > 0.05 * z) walkers[i] = walk(w.from);
+        return;
+      }
+      if (place(w, i, clock)){ walkers[i] = walk(clock + between(200, 1600)); return; }
+      if (w.zoom < z * 0.7 && !seen(i, z)){ sizes[i] = 0; walkers[i] = walk(clock + between(200, 1600)); }
+    });
+    paint(passed);
+    if (++tick % 3) return;
+    // the header's up out of sight (Home scroll): reading the glass back stalls a frame, so
+    // not then; once more after it's down, to put the letters right
+    if (html.classList.contains('home-scrolled')){ reached = true; return; }
+    const reach = header.getBoundingClientRect().bottom;
+    const near = walkers.some((w, i) => sizes[i] > 0 && boxes[i * 4 + 1] < reach);
+    if (near || reached) tint();      // once more after, to put the letters back
+    reached = near;
+  })(begun);
 })();
 
 /* Playground and Work pop-ups (home): one of the pop-ups above, so a click or Enter on
@@ -2682,16 +2968,17 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
 })();
 
 /* Home scroll (home): the page is still at the top. Scrolling down, the header's letters go
-   up out of their masks with the first of the scroll, item by item from the left, and the sky
-   ("Home space") draws back: the planets go out beyond the edges and the stars dim, till,
-   short of the bottom, there are only a few faint ones; scrolling a little further, the quote
-   comes up in the middle, line by line through masks. All of it runs on one smoothed scroll,
-   so it's always in step, either way, at any speed: scrolling back up, the planets come back
-   and the header comes down with the last of it. With reduced motion it
+   up out of their masks with the first of the scroll, item by item from the left, and the
+   walkers' glass zooms out, drawn wider and wider across the whole window, so there's never an
+   edge, the walkers shrinking towards the middle, till, short of the bottom, their shadows have faded
+   to nothing and it's pure white; scrolling a little further, the quote comes up in the
+   middle, line by line through masks. All of it runs on one smoothed scroll, so it's always in
+   step, either way, at any speed: scrolling back up, the glass zooms in and the header comes
+   down with the last of it. With reduced motion it
    follows the scroll exactly. A reload starts at the top. */
 (function(){
   const stage = document.querySelector('.home-stage');
-  const steps = document.querySelector('.home-space');
+  const steps = document.querySelector('.home-steps');
   const header = document.querySelector('header');
   const cue = document.querySelector('.home-scroll');
   const quote = document.querySelector('.home-quote');
@@ -2747,20 +3034,16 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
 
 /* Space (home): the whole site as one plane, after the owner's map, all of it in home: journey
    above home, work (lab.html) to its left, playground to its right, about below it, contact
-   below playground (about's right; from home, its bottom-right corner). Each page is a room
-   the size of the window, beside home, the page itself in a frame (page.html?room, loaded when
-   first wanted).
-   At home the pointer is a scope (2026-12-20, the owner's "galaxy scope"): a reticle in place
-   of the cursor, and the sky ("Home space") drifting a little after it. Bring it to a side
-   or corner with a room beyond, where that room's planet is, and it locks on: the ring round
-   the reticle fills and the planet swells; stay till it's full and it jumps there; leave
-   before and nothing happens. The top's only a thin strip, for the header's sake. In a room,
-   the sides back are strips with a hint, a name and a line filling, as before.
-   Every move between rooms is a hyperspace jump (a canvas over everything): the stars stretch
-   into streaks rushing towards that side, speed up into a white-out, and the new room is
-   there as it clears. Home's JOURNEY link and the pop-ups' links to the rooms jump there too,
-   and a room's [CLOSE] jumps home. Not while a pop-up or a project is open. The address keeps
-   the room (#journey). Reduced motion: no jump, the room is simply there. */
+   below playground (about's right), but opening only onto about. Each page is a room the size
+   of the window, beside home,
+   the page itself in a frame (page.html?room, loaded when first wanted). Moving between rooms
+   pans the plane: home's own layers and the rooms slide together, one space, nothing loads.
+   No click: bring the pointer to a side (or a corner) of the window with a room beyond it, and
+   its name shows there with a line along the edge filling towards it; stay, as if pushing past
+   the edge, and once it's full the plane pans there; leave before and nothing happens. Home's
+   JOURNEY link and the pop-ups' links to the rooms pan there too, and a room's [CLOSE] pans
+   home. Not while a pop-up or a project is open. The address keeps the room (#journey). The
+   walkers wait while home's away. Reduced motion: the plane jumps, it doesn't slide. */
 (function(){
   const html = document.documentElement;
   if (!document.body || !document.body.classList.contains('home') || window.top !== window) return;
@@ -2771,14 +3054,13 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   };
   const PAGES = {};
   Object.keys(ROOMS).forEach(n => { if (ROOMS[n][3]) PAGES[ROOMS[n][3]] = n; });
-  // which rooms open onto which: through shared sides, and from home contact by its corner
+  // which rooms open onto which, as the owner's map joins them: through shared sides only, and
+  // contact only by about (not playground, though it lies below it)
   const DOORS = {
-    index:['journey', 'lab', 'playground', 'about', 'contact'], journey:['index'], lab:['index'],
+    index:['journey', 'lab', 'playground', 'about'], journey:['index'], lab:['index'],
     playground:['index'], about:['index', 'contact'], contact:['about']
   };
-  const DWELL_MS = 650;            // a room's side strip
-  const LOCK_MS = 850;             // the scope's lock-on, at home
-  const EDGE = 72, TOP = 14, CORNER = 150;   // px: how near a side, the top, a corner, counts
+  const DWELL_MS = 650;
   html.classList.add('space');
 
   // the rooms, each a frame the size of the window, laid out round home
@@ -2804,21 +3086,7 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
     p.frame.src = ROOMS[name][3] + '?room' + hash;
   }
 
-  let cur = 'index';
-  function neighbour(key){
-    const d = key.split(',').map(Number), c = ROOMS[cur];
-    return DOORS[cur].find(n => ROOMS[n][0] === c[0] + d[0] && ROOMS[n][1] === c[1] + d[1]) || null;
-  }
-
-  // the planets home's sky shows: one for each of home's doors, on its side
-  const sky = document.querySelector('.home-space');
-  if (sky){
-    const c = ROOMS.index;
-    sky.doors = DOORS.index.map(n => ({ name:n, label:ROOMS[n][2], dir:[ROOMS[n][0] - c[0], ROOMS[n][1] - c[1]] }));
-    sky.aim = sky.aim || { x:0, y:0, dir:null, to:null, lock:0 };
-  }
-
-  // ---- a room's sides: a strip along each (above everything, outside the page) and a hint ----
+  // the sides: a strip along each (above everything, outside the panning page) and a hint
   const ARROW = { '-1,0':'←', '1,0':'→', '0,-1':'↑', '0,1':'↓', '1,1':'↘', '-1,1':'↙', '1,-1':'↗', '-1,-1':'↖' };
   const sides = {};
   Object.keys(ARROW).forEach(function(key){
@@ -2836,9 +3104,15 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
     strip.addEventListener('pointerenter', function(){ near(key); });
     strip.addEventListener('pointerleave', function(){ away(key); });
   });
+
+  let cur = 'index';
+  function neighbour(key){
+    const d = key.split(',').map(Number), c = ROOMS[cur];
+    return DOORS[cur].find(n => ROOMS[n][0] === c[0] + d[0] && ROOMS[n][1] === c[1] + d[1]) || null;
+  }
   function setSides(){
     Object.keys(sides).forEach(function(key){
-      const s = sides[key], to = cur === 'index' ? null : neighbour(key);   // home has the scope
+      const s = sides[key], to = neighbour(key);
       s.to = to;
       s.strip.classList.toggle('is-live', !!to);
       if (to){
@@ -2847,13 +3121,14 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
       }
     });
   }
+  // near a side: its hint, its line filling; full, and the plane pans
   function near(key){
     const s = sides[key];
     if (!s.to || html.classList.contains('room-lock') || html.classList.contains('whois-open')) return;
     if (s.to !== 'index') load(s.to, panels[s.to] && panels[s.to].hash);
     s.hint.classList.add('is-on');
     clearTimeout(s.timer);
-    s.timer = setTimeout(function(){ s.hint.classList.remove('is-on'); go(s.to); }, DWELL_MS);
+    s.timer = setTimeout(function(){ s.hint.classList.remove('is-on'); pan(s.to); }, DWELL_MS);
   }
   function away(key){
     const s = sides[key];
@@ -2861,19 +3136,29 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
     s.hint.classList.remove('is-on');
   }
 
-  // ---- placing the plane on a room: home's own layers (every child of body but the rooms) and
-  // the rooms, all moved at once (the jump covers the cut) ----
-  function place(name){
+  // an element slid to a translate, from wherever it is, animated (its own transitions left
+  // alone), then left there
+  const EASE = 'cubic-bezier(0.76, 0, 0.24, 1)', PAN_MS = 1100;
+  let still = true;
+  function slide(el, to){
+    const from = el.style.translate || '0vw 0vh';
+    el.style.translate = to;
+    if (still || calm || from === to) return;
+    el.animate([{ translate:from }, { translate:to }], { duration:PAN_MS, easing:EASE });
+  }
+  function pan(name){
+    if (!ROOMS[name]) return;
     cur = name;
     const c = ROOMS[name];
     if (name !== 'index') load(name, panels[name].hash);
+    // home's own layers, every child of body but the rooms, and the rooms, all together
     Array.prototype.forEach.call(document.body.children, function(el){
       if (el.tagName === 'SCRIPT' || el.classList.contains('room-panel')) return;
-      el.style.translate = (1 - c[0]) * 100 + 'vw ' + (1 - c[1]) * 100 + 'vh';
+      slide(el, (1 - c[0]) * 100 + 'vw ' + (1 - c[1]) * 100 + 'vh');
     });
     Object.keys(panels).forEach(function(n){
       const r = ROOMS[n];
-      panels[n].el.style.translate = (r[0] - c[0]) * 100 + 'vw ' + (r[1] - c[1]) * 100 + 'vh';
+      slide(panels[n].el, (r[0] - c[0]) * 100 + 'vw ' + (r[1] - c[1]) * 100 + 'vh');
       panels[n].el.classList.toggle('is-here', n === name);
     });
     html.classList.toggle('away', name !== 'index');
@@ -2882,166 +3167,11 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
     try { history.replaceState(null, '', name === 'index' ? location.pathname + location.search : '#' + name); } catch(e){}
   }
 
-  // ---- the jump ----
-  const warp = document.createElement('canvas');
-  warp.className = 'warp';
-  warp.setAttribute('aria-hidden', 'true');
-  html.appendChild(warp);
-  const wctx = warp.getContext('2d');
-  const JUMP_MS = 1300, PEAK = 0.7;          // the white-out's fullest, and the room changes, at 70%
-  let jumping = false;
-  function go(name){
-    if (!ROOMS[name] || name === cur || jumping) return;
-    if (name !== 'index') load(name, panels[name].hash);
-    if (calm){ place(name); return; }
-    const a = ROOMS[cur], b = ROOMS[name];
-    jump(Math.sign(b[0] - a[0]), Math.sign(b[1] - a[1]), function(){ place(name); });
-  }
-  function jump(dx, dy, atPeak){
-    jumping = true;
-    html.classList.add('jumping');
-    const dpr = Math.min(window.devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
-    warp.width = Math.round(W * dpr); warp.height = Math.round(H * dpr);
-    const F = Math.max(W, H) * 0.42;         // focal length, px
-    const N = Math.round(Math.min(900, W * H / 2200));
-    const fresh = s => { s.x = (Math.random() * 2 - 1) * 1.4; s.y = (Math.random() * 2 - 1) * 1.4; s.z = 0.15 + Math.random() * 0.85; return s; };
-    const stars = [];
-    for (let i = 0; i < N; i++) stars.push(fresh({}));
-    const start = performance.now();
-    let changed = false, prev = start;
-    const smooth = (e0, e1, t) => { const k = Math.min(1, Math.max(0, (t - e0) / (e1 - e0))); return k * k * (3 - 2 * k); };
-    (function frame(now){
-      const t = Math.min(1, (now - start) / JUMP_MS), dt = Math.min(0.05, (now - prev) / 1000);
-      prev = now;
-      // flying towards that side: the point the stars stream from slides out towards it
-      const toward = smooth(0, 0.6, t);
-      const vx = W / 2 + dx * W * 0.34 * toward, vy = H / 2 + dy * H * 0.34 * toward;
-      // speed: easing up to light speed by the white-out, then easing off as it clears
-      const v = t < PEAK ? 0.12 + 3.6 * Math.pow(t / PEAK, 2.4) : 3.7 * (1 - smooth(PEAK, 1, t)) + 0.1;
-      const dark = t < PEAK ? smooth(0, 0.3, t) * 0.94 : 0.94 * (1 - smooth(PEAK, 0.92, t));
-      const white = t < PEAK ? smooth(0.48, PEAK, t) : 1 - smooth(PEAK, 1, t);
-      wctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      wctx.clearRect(0, 0, W, H);
-      wctx.fillStyle = 'rgba(4,5,11,' + dark + ')';
-      wctx.fillRect(0, 0, W, H);
-      wctx.lineCap = 'round';
-      const seen = Math.max(dark, 0.0001) / 0.94;
-      for (let i = 0; i < stars.length; i++){
-        const s = stars[i];
-        s.z -= v * dt;
-        if (s.z <= 0.02){ fresh(s); s.z = 1; }
-        const tail = s.z + Math.min(0.5, v * 0.07);
-        const x1 = vx + s.x / s.z * F, y1 = vy + s.y / s.z * F;
-        if (x1 < -50 || x1 > W + 50 || y1 < -50 || y1 > H + 50){ fresh(s); s.z = 1; continue; }
-        const x0 = vx + s.x / tail * F, y0 = vy + s.y / tail * F;
-        const near = 1 - s.z;
-        wctx.strokeStyle = 'rgba(' + (200 + near * 55 | 0) + ',' + (215 + near * 40 | 0) + ',255,' + Math.min(1, near * 1.5) * seen + ')';
-        wctx.lineWidth = 0.5 + near * 2.2;
-        wctx.beginPath(); wctx.moveTo(x0, y0); wctx.lineTo(x1, y1); wctx.stroke();
-      }
-      // the light ahead, swelling into the white-out
-      const g = smooth(0.25, PEAK, t) * (t < PEAK ? 1 : 1 - smooth(PEAK, 0.9, t));
-      if (g > 0){
-        const r = Math.max(W, H) * (0.15 + g * 0.6);
-        const glow = wctx.createRadialGradient(vx, vy, 0, vx, vy, r);
-        glow.addColorStop(0, 'rgba(235,242,255,' + 0.8 * g + ')');
-        glow.addColorStop(1, 'rgba(235,242,255,0)');
-        wctx.fillStyle = glow; wctx.fillRect(0, 0, W, H);
-      }
-      if (white > 0){ wctx.fillStyle = 'rgba(255,255,255,' + white + ')'; wctx.fillRect(0, 0, W, H); }
-      if (!changed && t >= PEAK){ changed = true; atPeak(); }
-      if (t < 1){ requestAnimationFrame(frame); return; }
-      wctx.clearRect(0, 0, W, H);
-      jumping = false;
-      html.classList.remove('jumping');
-    })(start);
-  }
+  // where it opens: the room in the address, without a slide
+  pan(ROOMS[location.hash.slice(1)] ? location.hash.slice(1) : 'index');
+  still = false;
 
-  // ---- the scope (home) ----
-  const scope = document.createElement('div');
-  scope.className = 'scope';
-  scope.setAttribute('aria-hidden', 'true');
-  scope.innerHTML =
-    '<svg class="scope-sight" viewBox="-40 -40 80 80" width="80" height="80">' +
-      '<circle class="scope-lens" r="17"/>' +
-      '<path class="scope-ticks" d="M0 -31V-21M0 21V31M-31 0H-21M21 0H31"/>' +
-      '<circle class="scope-lock" r="26" pathLength="1" transform="rotate(-90)"/>' +
-      '<circle class="scope-dot" r="1.4"/>' +
-    '</svg>' +
-    '<span class="scope-read"><span class="scope-name"></span><span class="scope-xy"></span></span>';
-  html.appendChild(scope);
-  const lockRing = scope.querySelector('.scope-lock');
-  const nameEl = scope.querySelector('.scope-name');
-  const xyEl = scope.querySelector('.scope-xy');
-  const pointer = { x:innerWidth / 2, y:innerHeight / 2, inside:false, link:false };
-  let lockKey = null, lockFrom = 0, lockShown = 0;
-
-  // which door the pointer's at, if any: corners first, then the sides (the top only its strip)
-  function doorAt(x, y){
-    const w = innerWidth, h = innerHeight;
-    const cx = x < CORNER ? -1 : x > w - CORNER ? 1 : 0, cy = y < CORNER ? -1 : y > h - CORNER ? 1 : 0;
-    if (cx && cy && neighbour(cx + ',' + cy)) return cx + ',' + cy;
-    const ex = x < EDGE ? -1 : x > w - EDGE ? 1 : 0, ey = y < TOP ? -1 : y > h - EDGE ? 1 : 0;
-    if (ex && neighbour(ex + ',0')) return ex + ',0';
-    if (ey && neighbour('0,' + ey)) return '0,' + ey;
-    return null;
-  }
-  function scoping(){
-    return cur === 'index' && !jumping && !html.classList.contains('whois-open') && !html.classList.contains('room-lock');
-  }
-  document.addEventListener('pointermove', function(e){
-    if (e.pointerType && e.pointerType !== 'mouse') return;
-    pointer.x = e.clientX; pointer.y = e.clientY; pointer.inside = true;
-    pointer.link = !!(e.target.closest && e.target.closest('a[href], button, [data-pop], iframe, input'));
-  }, { passive:true });
-  document.addEventListener('mouseout', function(e){ if (!e.relatedTarget) pointer.inside = false; });
-  window.addEventListener('blur', function(){ pointer.inside = false; });
-
-  (function frame(now){
-    requestAnimationFrame(frame);
-    const on = scoping() && pointer.inside;
-    html.classList.toggle('scope-on', scoping());
-    scope.classList.toggle('is-on', on);
-    if (!on){
-      lockKey = null; lockShown = 0;
-      if (sky){ sky.aim.x = 0; sky.aim.y = 0; sky.aim.lock = 0; sky.aim.to = null; }
-      lockRing.style.strokeDashoffset = 1;
-      return;
-    }
-    const w = innerWidth, h = innerHeight;
-    scope.style.transform = 'translate3d(' + pointer.x + 'px,' + pointer.y + 'px,0)';
-    scope.classList.toggle('is-link', pointer.link);
-    const ax = Math.max(-1, Math.min(1, (pointer.x - w / 2) / (w / 2)));
-    const ay = Math.max(-1, Math.min(1, (pointer.y - h / 2) / (h / 2)));
-    scope.classList.toggle('flip-x', ax > 0.45);
-    scope.classList.toggle('flip-y', ay > 0.45);
-    xyEl.textContent = (ax < 0 ? '−' : '+') + Math.abs(ax).toFixed(2) + ' ' + (ay < 0 ? '−' : '+') + Math.abs(ay).toFixed(2);
-    // locking on: only with the sky showing (not scrolled down to the quote), and not on a link
-    const ink = sky && sky.view ? sky.view.ink : 1;
-    const key = !pointer.link && ink > 0.5 ? doorAt(pointer.x, pointer.y) : null;
-    if (key !== lockKey){
-      lockKey = key; lockFrom = now;
-      if (key){ const to = neighbour(key); if (to !== 'index') load(to, panels[to].hash); }
-    }
-    const target = lockKey ? Math.min(1, (now - lockFrom) / LOCK_MS) : 0;
-    // filling at the lock's pace, falling back fast when let go
-    lockShown = lockKey ? target : Math.max(0, lockShown - 0.08);
-    const to = lockKey ? neighbour(lockKey) : null;
-    scope.classList.toggle('is-locking', !!lockKey);
-    if (lockKey) nameEl.textContent = 'LOCK ' + String(Math.round(lockShown * 100)).padStart(3, '0') + '%';
-    lockRing.style.strokeDashoffset = 1 - lockShown;
-    if (sky){
-      sky.aim.x = ax; sky.aim.y = ay;
-      sky.aim.to = to || (lockShown > 0 ? sky.aim.to : null);
-      sky.aim.lock = lockShown;
-    }
-    if (lockKey && target >= 1){ lockKey = null; lockShown = 0; go(to); }
-  })(performance.now());
-
-  // where it opens: the room in the address, straight there
-  place(ROOMS[location.hash.slice(1)] ? location.hash.slice(1) : 'index');
-
-  // links to the rooms (JOURNEY, the pop-ups' VIEW ALL and projects) jump there instead
+  // links to the rooms (JOURNEY, the pop-ups' VIEW ALL and projects) pan there instead
   document.addEventListener('click', function(e){
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const a = e.target.closest && e.target.closest('a[href]');
@@ -3052,16 +3182,15 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
     if (!room) return;
     e.preventDefault(); e.stopImmediatePropagation();
     // a pop-up open: shut it as Esc would
-    const open = html.classList.contains('whois-open');
-    if (open) document.dispatchEvent(new KeyboardEvent('keydown', { key:'Escape', bubbles:true }));
+    if (html.classList.contains('whois-open')) document.dispatchEvent(new KeyboardEvent('keydown', { key:'Escape', bubbles:true }));
     load(room, url.hash);
-    setTimeout(function(){ go(room); }, open ? 450 : 0);
+    setTimeout(function(){ pan(room); }, html.classList.contains('whois-open') ? 450 : 0);
   }, true);
 
   // from the rooms: [CLOSE] (go home), and a project or a pop-up open in one (hold the sides)
   window.addEventListener('message', function(e){
     if (e.origin !== location.origin || !e.data || typeof e.data !== 'object') return;
-    if (e.data.room === 'go' && ROOMS[e.data.to]) go(e.data.to);
+    if (e.data.room === 'go' && ROOMS[e.data.to]) pan(e.data.to);
     if (e.data.room === 'lock') html.classList.toggle('room-lock', !!e.data.on);
   });
 })();

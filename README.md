@@ -17,11 +17,11 @@ and a single accent.
 
 ## Features
 
-**Galaxy scope home**: the home page is deep space, and the cursor is a scope. Aim around
-the middle and the sky drifts with you, near stars more than far ones. Each side of the
-window with a page beyond it has a planet peeking in; hold the scope at that edge and it
-locks on, and the site jumps there through hyperspace, the stars stretching into streaks
-and whiting out into the new page.
+**Page transitions** — clicking an internal link pulls two vertical lines inward until they
+meet, wiping the page blank; the destination pushes them back out. Each page owns where its
+lines rest: the home page has a grid, so they settle onto it at 3% / 97%, while other pages
+have nothing to rest on and settle at the page edges. A trip out of home therefore starts
+on the grid and ends at the edges, and the trip back does the reverse.
 
 **Contact page intro** — the row of contact boxes assembles from a single dot. It comes
 apart into a vertical column of eight, and on the way apart each one is simultaneously
