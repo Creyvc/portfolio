@@ -173,6 +173,13 @@
   .view-tile img,
   .view-tile video{ display:block; width:100%; height:auto; aspect-ratio:658 / 1434; object-fit:cover; }
   .view-tile{ cursor:pointer; }
+  /* a website's screens (Tokenz): wide, two columns each, so five fill a row of their own */
+  .view-tile.is-wide{ grid-column:span 2; }
+  .view-tile.is-wide video,
+  .view-tile.is-wide .view-empty{ aspect-ratio:16 / 9; }
+  /* a screen whose video isn't made yet: an empty box in its place, the same size */
+  .view-empty{ display:block; width:100%; height:auto; aspect-ratio:658 / 1434; background:#eceef0; transition:filter 0.3s ease; }
+  .view-tile.is-dim .view-empty{ filter:brightness(0.6); }
   /* a project opened from its tile (main.js): the other projects go soft behind a frosted
      layer, .whois's timing with a heavier tint and much more blur, so the project's text
      reads clearly over the screens behind it; its own tiles have left the grid */
@@ -272,6 +279,12 @@
   }
   .view-shot img,
   .view-shot video{ display:block; width:100%; height:auto; aspect-ratio:658 / 1434; object-fit:cover; }
+  /* a website's screens fill the column's width */
+  .view-detail.is-wide .view-shot{ width:100%; }
+  .view-detail.is-wide .view-shot video,
+  .view-detail.is-wide .view-shot .view-empty{ aspect-ratio:16 / 9; }
+  .view-detail.is-wide .view-map{ width:calc((46vh - (var(--screens) - 1) * var(--gap)) / var(--screens) * 16 / 9); }
+  .view-thumb .view-empty{ height:100%; }
   /* playground.html and lab.html: stone, a white just dark enough for the white screens to
      stand out on, and the colour VIEW ALL fades to, so they come up out of it */
   body.playground,

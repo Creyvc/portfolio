@@ -32,7 +32,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&family=Jersey+10&family=VT323&family=Space+Grotesk:wght@400;500;700&family=Boogaloo&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="src/css/style.css?v=333">
+<link rel="stylesheet" href="src/css/style.css?v=334">
 <script>
 /* Arrived from another page of the site: mark <html> BEFORE the body renders so
    nothing on the page fades in again on the way back. */
@@ -66,6 +66,28 @@
        tiles together, as hovering one dims every other project's. The videos are started
        by main.js, unless motion is reduced: then they stay on their posters. -->
   <main class="view-grid">
+    <!-- Tokenz is a website, so its tiles are wide, two columns each, a row of their own.
+         Compare and Results are empty boxes until their videos are recorded. -->
+    <figure class="view-tile is-wide" data-project="tokenz">
+      <figcaption><span>Tokenz</span></figcaption>
+      <video muted loop playsinline preload="auto" width="1920" height="1080" poster="assets/projects/tokenz/images/home.jpg?v=1" src="assets/projects/tokenz/videos/home.mp4?v=1" aria-label="Tokenz home page, scrolling through every section"></video>
+    </figure>
+    <figure class="view-tile is-wide" data-project="tokenz">
+      <figcaption><span></span><span class="view-number">[1]</span></figcaption>
+      <span class="view-empty" role="img" aria-label="Tokenz compare page, video to come"></span>
+    </figure>
+    <figure class="view-tile is-wide" data-project="tokenz">
+      <figcaption><span></span><span class="view-number">[2]</span></figcaption>
+      <span class="view-empty" role="img" aria-label="Tokenz results page, video to come"></span>
+    </figure>
+    <figure class="view-tile is-wide" data-project="tokenz">
+      <figcaption><span></span><span class="view-number">[3]</span></figcaption>
+      <video muted loop playsinline preload="auto" width="1920" height="1080" poster="assets/projects/tokenz/images/how-it-works.jpg?v=1" src="assets/projects/tokenz/videos/how-it-works.mp4?v=1" aria-label="Tokenz how it works page, its steps turning one after another"></video>
+    </figure>
+    <figure class="view-tile is-wide" data-project="tokenz">
+      <figcaption><span></span><span class="view-number">[4]</span></figcaption>
+      <video muted loop playsinline preload="auto" width="1920" height="1080" poster="assets/projects/tokenz/images/about.jpg?v=1" src="assets/projects/tokenz/videos/about.mp4?v=1" aria-label="Tokenz about page, the team"></video>
+    </figure>
     <figure class="view-tile" data-project="solevault">
       <figcaption><span>Sole Vault</span></figcaption>
       <img src="assets/projects/solevault/images/poster.png?v=1" width="660" height="1434" alt="Sole Vault poster: the vault is open, with two phones showing its news and collection screens">
@@ -116,6 +138,23 @@
        text, with the tiles' own pictures and videos copied into the column by main.js,
        flying there from the grid. -->
   <div class="view-frost" aria-hidden="true"></div>
+  <section class="view-detail is-wide" data-project="tokenz" aria-label="Tokenz" aria-hidden="true" inert>
+    <div class="view-info">
+      <div class="view-head">
+        <span class="view-mask view-logo"><img class="view-line" src="assets/projects/tokenz/logo.svg?v=1" alt=""></span>
+        <h1 class="view-title"><span class="view-mask"><span class="view-line">Tokenz</span></span></h1>
+      </div>
+      <p class="view-about">Tokenz shortens prompts before they are sent to an AI model, so the same request uses fewer tokens.</p>
+      <dl class="view-facts">
+        <div><span>1</span><dt>Category</dt><dd>Academic projects</dd></div>
+        <div><span>2</span><dt>Type</dt><dd>AI</dd></div>
+        <div><span>3</span><dt>Platform</dt><dd>Website</dd></div>
+        <div><span>4</span><dt>Made in</dt><dd>HTML, CSS, JS, Python</dd></div>
+        <div><span>5</span><dt>Year</dt><dd>2026</dd></div>
+      </dl>
+    </div>
+    <div class="view-column"></div>
+  </section>
   <section class="view-detail" data-project="solevault" aria-label="Sole Vault" aria-hidden="true" inert>
     <div class="view-info">
       <div class="view-head">
@@ -161,6 +200,6 @@
     </div>
   </section>
 
-  <script defer src="src/js/main.js?v=378"></script>
+  <script defer src="src/js/main.js?v=379"></script>
 </body>
 </html>
