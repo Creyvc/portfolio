@@ -36,7 +36,7 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite","name":"Vuthy Cheam","url":"https://vuthycheam.com/"}
 </script>
-<link rel="stylesheet" href="css/style.css?v=344">
+<link rel="stylesheet" href="css/style.css?v=345">
 <link rel="prefetch" href="contact.html">
 <script>
 /* Arrived from another page of the site: mark <html> BEFORE the body renders so
@@ -132,20 +132,14 @@
          window and stop just short of the text and the drawing, leaving a
          ragged opening round them; they fly back out on closing (main.js) -->
     <canvas class="whois-pixels" aria-hidden="true"></canvas>
-    <!-- the avatar, live: a dark head in an orange visor smearing out into streaks and pixel
-         blocks on the blocks' own grid, and the small marks round it (main.js, "About face") -->
-    <canvas class="whois-head" data-field="assets/images/about/head-field.png?v=3" role="img" aria-label="Avatar of Vuthy Cheam: a dark head in an orange visor, smeared into streaks and pixel blocks"></canvas>
-    <canvas class="whois-hud" aria-hidden="true"></canvas>
     <div class="whois-text">
       <div class="whois-copy">
         <p class="whois-bio">Vuthy Cheam is a Computer Science student exploring software engineering across full-stack web, AI/ML and data science, and cloud and DevOps, alongside UI/UX design.</p>
         <p class="whois-note">AVAILABLE REMOTE / HYBRID / ON-SITE</p>
       </div>
-      <!-- the avatar's still, for no WebGL; with it, the head is drawn on the pop-up's own layer
-           (.whois-head, main.js "About face") and this keeps its place -->
-      <span class="whois-face">
-        <img class="whois-avatar" src="assets/images/about/avatar.png?v=4" width="384" height="480" alt="Avatar of Vuthy Cheam: a dark head in an orange visor, smeared into streaks and pixel blocks">
-      </span>
+      <!-- an empty box for now, where a picture will go: put an <img> inside it, and it fills
+           the box (style.css, "the picture box") -->
+      <div class="whois-avatar" aria-hidden="true"></div>
     </div>
   </section>
 
@@ -196,6 +190,6 @@
     </div>
   </section>
 
-  <script src="js/main.js?v=400"></script>
+  <script src="js/main.js?v=401"></script>
 </body>
 </html> 
