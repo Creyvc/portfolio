@@ -44,9 +44,11 @@ src/js/grainient.js   the owner's plain-JS port of React Bits' <Grainient /> (co
                       ~/tokenz/frontend) plus one local, opt-in `wander` option (meandering
                       scroll heading and a roaming gradient angle, so colours go anywhere);
                       re-copying the original would drop it
-assets/icons/         logo.svg + favicon.png / logo-white.png: the two-blade V tab icon, transparent and
-                      full-width, ink in light mode, white in dark; logo.png (og:image) and
-                      apple-touch-icon.png: the V on an #F4F4F1 tile
+assets/icons/         the VC mark (2026-12-20): logo.svg + favicon.png / logo-white.png, the tab
+                      icon, transparent, the mark filling the width, #111111 in light mode,
+                      white in dark; apple-touch-icon.png the mark on white; logo.png (og:image,
+                      1200x630) and logo-lockup.svg the mark with the name. favicon.ico at the
+                      root (16/32/48)
 assets/images/about/  avatar.png, the ink drawing right of the WHO IS text (greyscale, trimmed)
 assets/projects/<p>/  one folder per project (gair, solevault, tokenz): logo.svg (trimmed to
                       the mark), images/ (660x1434 web stills, posters), videos/ (60fps mp4),
@@ -70,8 +72,8 @@ from git without asking.
 Every live page loads, in this order in `<head>`:
 1. The inline mobile-redirect script (it must stay the first thing after `<meta charset>`).
 2. viewport, title, description, canonical and `og:*` meta tags.
-3. Favicons: `logo.svg?v=18` (switches ink/white itself with an in-SVG prefers-color-scheme query),
-   `favicon.png?v=18` (media light) and `logo-white.png?v=18` (media dark) as PNG fallbacks,
+3. Favicons: `logo.svg?v=24` (switches ink/white itself with an in-SVG prefers-color-scheme query),
+   `favicon.png?v=24` (media light) and `logo-white.png?v=24` (media dark) as PNG fallbacks,
    `apple-touch-icon.png?v=16`.
 4. Google Fonts (one shared `css2?family=…` URL) → `style.css?v=30`.
 5. The inline "arrived from inside the site" script, which reads
@@ -167,8 +169,8 @@ Use these words with the user, and confirm a name before relying on one marked (
 | Say | Code | What it is |
 |---|---|---|
 | cells, "row 2 column 3" | — | the 3×3 grid of percentages code comments still position things by |
-| logo | `assets/icons/*` (tab icon only; not on any page) | since 2026-11-06 a V made of two slanted blades: the owner supplied the right blade (a parallelogram slanting like "/", ~25° edges, top-left and bottom-right corners rounded) and asked for it mirrored into the left, then for it longer top to bottom: each blade is 130 tall, slant 0.465 across per unit down, 61 thick across, corner rounds starting 44 units back from the corner as cubic curves (handles 0.62 of the way to the corner; settled after the owner went rounder twice, then a little less); 8 units apart at the bottom; the mark is ~251 × 130. Light mode #111111, dark mode white (logo.svg media query; favicon.png / logo-white.png fallbacks); apple-touch-icon.png and logo.png (og:image) are the black V on #F4F4F1. Replaced the bar-V |
-| tab icon | `logo.svg`, `favicon.png`, `logo-white.png` (transparent, bars fill the square; #111111 in light mode, white in dark) | the browser-tab icon |
+| logo | `assets/icons/*` (tab icon, og:image; not on any page) | since 2026-12-20 the VC monogram from the owner's brief, Bauhaus-flat, #111111 on white: V a solid right triangle (flat top, vertical right edge, diagonal from top-left to a point at bottom right, width half its height), a 6-unit gap (mark 100 tall), C the left half of a thick ring cut by a vertical line on its right, hole radius 0.38 of the outer (50 -> 19). Mark 106x100. The lockup adds "Vuthy Cheam" in Jost SemiBold (600), outlined to paths, caps 40% of the mark, centred on it, 34 units after it. Replaced the two-blade V (2026-11-06) |
+| tab icon | `logo.svg`, `favicon.png`, `logo-white.png`, `favicon.ico` (transparent, the mark filling the width; #111111 in light mode, white in dark) | the browser-tab icon |
 | time badge | `.time-badge`, `#bkk-time` | `BKK[TH] 1:20:31 PM` plus a dot |
 | close button | `.close-btn` | `[CLOSE]` top-left on inner pages |
 | contact boxes / rail | `.contact-boxes`, `.contact-box` | horizontally scrolling boxes on contact. Sticky, after cathydolle.com: the wheel glides (GLIDE 0.12s), and 160ms after input stops the nearest box glides to the page's middle (measured on screen; offsetLeft reads 32px off) and holds through the 0.4s resize. Touch follows the finger, and release momentum picks the box. Position is kept as a fraction (`pos`) because scrollLeft rounds. Locked during the opening intro (`.is-intro`): JS swallows wheel and touch, and CSS sets overflow:hidden and touch-action:none. The intro starts straight away (there is no page transition to wait for) |
