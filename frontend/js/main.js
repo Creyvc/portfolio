@@ -2624,7 +2624,7 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   const CELL = 18, PAD = 90, CORE = 48, TILT = -12 * Math.PI / 180, COLOUR = '#0b0b0b';
   const OPEN = 0.85, EDGE = 1.15;            // the opening, and its ragged band, in oval radii
   const IN_MS = 900, OUT_MS = 600, JITTER = 0.3, FLIPS = 8, FLIP_MS = 300;
-  let cells = [], edge = [], raf = 0, timer = 0, ratio = 1, level = 0;
+  let cells = [], edge = [], raf = 0, timer = 0, ratio = 1, level = 0, index = new Map();
 
   // the bio, the availability line and the drawing, in layout coordinates
   // (offset* ignores the pop-in transform)
@@ -2650,6 +2650,8 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
     cells = []; edge = [];
     // the grid is anchored on the opening's centre so it sits square on the text
     const x0 = cx - Math.ceil(cx / CELL) * CELL, y0 = cy - Math.ceil(cy / CELL) * CELL;
+    panel.pixelGrid = { x0:x0, y0:y0, cell:CELL };   // "About face" puts its burst's pixels on it
+    index = new Map();
     for (let y = y0; y < H; y += CELL){
       for (let x = x0; x < W; x += CELL){
         const mx = x + CELL / 2, my = y + CELL / 2;
@@ -2664,6 +2666,7 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
         const c = { x:x, y:y, r:r, k:Math.min(inward, 1) * (1 - JITTER) + Math.random() * JITTER };
         c.on = r >= EDGE || roll(c);
         cells.push(c);
+        index.set(Math.round((x - x0) / CELL) + ',' + Math.round((y - y0) / CELL), c);
         if (r < EDGE) edge.push(c);
       }
     }
@@ -2713,11 +2716,25 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   }
   function stop(){ cancelAnimationFrame(raf); clearInterval(timer); raf = timer = 0; }
 
-  // the pop-up code calls this to close ABOUT: the blocks fly back out first
-  panel.exit = function(){
+  // the first block there is along a ray from (x, y), in the panel's px (for "About face", whose
+  // burst throws its pieces at the blocks): its corner, and its k, so when it'll go (at
+  // (1 - k) of the way through the exit); null if the ray leaves the window first
+  panel.pixelHit = function(x, y, dx, dy){
+    const g = panel.pixelGrid, W = panel.clientWidth, H = panel.clientHeight;
+    for (let d = 0; d < 3000; d += CELL / 3){
+      const px = x + dx * d, py = y + dy * d;
+      if (px < 0 || py < 0 || px > W || py > H) return null;
+      const c = index.get(Math.floor((px - g.x0) / CELL) + ',' + Math.floor((py - g.y0) / CELL));
+      if (c && c.on && c.k <= level) return { x:c.x, y:c.y, k:c.k, d:d };
+    }
+    return null;
+  };
+  // the pop-up code calls this to close ABOUT: the blocks fly back out first (over ms, if the
+  // caller wants it quicker: "About face" does, to keep up with its burst)
+  panel.exit = function(ms){
     clearInterval(timer);
     if (still || !cells.length) return Promise.resolve();
-    return sweep(0, OUT_MS);
+    return sweep(0, ms || OUT_MS);
   };
 
   new MutationObserver(function(){
@@ -3600,7 +3617,9 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
    reference was someone else's fireball logo). All of it burns the whole time ABOUT is open: the
    head's edge licked by flames running up it, and each tongue its own flame rooted in the head, shooting up and dropping back unevenly (noise, not a sine),
    swaying, with a ripple running up it from root to tip; now and then a little flame breaks off a
-   tip, rises and burns out; and the whole of it bobs and rocks from its base.
+   tip, rises and burns out; and the whole of it bobs and rocks from its base. Leaving ABOUT, the
+   words fade as it flares up, then it bursts into shards flung out at the black blocks, landing
+   against them as pixels on their grid, and going with them as the blocks leave.
    It drifts a little toward the cursor on a soft spring, tilting into the move, and its tongues
    trail behind as it goes (they're pushed by its speed); its eyes look that way too. While the cursor moves, every STEP px of travel (at most every GAP_MS) gives it
    a new face, never the same one twice running; when the cursor stops, the face holds. Every face
@@ -3617,7 +3636,7 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   // the head is a flame too: round below, rising to a point the tongues grow out of, its edge
   // licked by waves of flame that run up both sides from its base, calm at the bottom and
   // growing toward the top, where they run into the tongues
-  function headPath(t){
+  function headPath(t, wild){
     var pts = [], N = 64;
     for (var i = 0; i < N; i++){
       var th = Math.PI / 2 + i / N * Math.PI * 2;                         // from the bottom, round by the left
@@ -3626,7 +3645,7 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
       var x = 100 + 50 * c * (sn < 0 ? 1 + 0.3 * sn : 1), y = 132 + (sn < 0 ? 66 : 50) * sn;
       var a = i / N * Math.PI * 2, u = (a <= Math.PI ? a : Math.PI * 2 - a) / Math.PI;   // 0 at the base .. 1 at the top
       var side = a <= Math.PI ? 0 : 2.1;
-      var lick = (0.4 + 2.2 * u) * (0.65 * Math.sin(Math.PI * 2 * (2.6 * u - 1.5 * t) + side) + 0.35 * noise(u * 4 - t * 2.2 + side * 3));
+      var lick = (0.4 + 2.2 * u) * (1 + 2.2 * (wild || 0)) * (0.65 * Math.sin(Math.PI * 2 * (2.6 * u - 1.5 * t) + side) + 0.35 * noise(u * 4 - t * 2.2 + side * 3));
       pts.push([x + c * lick, y + sn * lick]);
     }
     return smooth(pts);
@@ -3644,13 +3663,15 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   ];
   var tips = [];                       // where each tip is this frame (sparks leave from them)
   // t: time in seconds; dx, dy: how far the moving flame drags its tips back (the tallest the most)
-  function flamePath(t, dx, dy){
-    var d = headPath(t), S = 14;
+  // grow: how much of their height the tongues have (they sink into the body as it burns out)
+  function flamePath(t, dx, dy, grow, wild){
+    var d = headPath(t, wild), S = 14;
+    if (grow === undefined) grow = 1;
     tips = [];
     TONGUES.forEach(function(g, i){
       var seed = i * 17.3;
       // it shoots up and drops back, unevenly; sways slowly; and a ripple runs up it, root to tip
-      var H = g.h * (1 + 0.16 * noise(t * 2.4 + seed) + 0.05 * noise(t * 7 + seed)) - (dy || 0) * 0.4;
+      var H = (g.h * (1 + 0.16 * noise(t * 2.4 + seed) + 0.05 * noise(t * 7 + seed)) - (dy || 0) * 0.4) * grow;
       var sway = 6 * noise(t * 1.1 + seed + 5) + (dx || 0);
       var left = [], right = [];
       var spine = function(s){ return [
@@ -3734,6 +3755,8 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   const svg = panel && panel.querySelector('.whois-avatar svg');
   if (!svg) return;
   const flame = svg.querySelector('.flame'), body = svg.querySelector('.flame-body'), sparkEl = svg.querySelector('.flame-sparks');
+  const core = svg.querySelector('.flame-core'), words = panel.querySelector('.whois-copy');
+  const ash = svg.querySelector('.flame-ash'), ring = svg.querySelector('.flame-ring');
   const eyeEls = svg.querySelectorAll('.flame-eye'), mouthEl = svg.querySelector('.flame-mouth');
   const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const STEP = 80, GAP_MS = 260;       // cursor travel per new face, and the least time between two
@@ -3742,6 +3765,15 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   const REACH_X = 28, REACH_Y = 18;    // how far it drifts, in the 200-unit box (~27px across; the owner
                                        // asked for it to follow more: it was 11 / 7)
   const DRAG = 0.1, DRAG_MAX = 14;     // its tips trail by its speed times this, at most this far
+  // leaving ABOUT, one quick connected move: the words fade (style.css .is-leaving) and FLARE_AT
+  // in the flame flares up for FLARE_MS, then bursts; its shards turn to pixels PIX_AT (s) on,
+  // the blocks start leaving BLOCKS_MS after the burst, over BLOCKS_OUT_MS (quicker than their
+  // usual 600), and the pixels go in the same wave, just ahead of them (~0.85s, click to closed)
+  const FLARE_AT = 60, FLARE_MS = 110, BLOCKS_MS = 215, BLOCKS_OUT_MS = 460, PIX_AT = 0.13;
+  // the shards (THROWN, the share of them) are flung at the blocks, landing FLY_MIN..FLY_MAX s
+  // after the burst, just before the blocks start to go
+  const THROWN = 1, FLY_MIN = 0.13, FLY_MAX = 0.21;
+  const SHARDS = 200, DUST = 80, EMBERS = 12;   // what it bursts into
   const names = Object.keys(FACES);
 
   // every number of the face (both eyes, the mouth, where it looks) is a spring heading for its
@@ -3761,7 +3793,7 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   let sparks = [], nextSpark = 0.4;
   function burn(){
     nextSpark -= dt;
-    if (nextSpark <= 0 && tips.length){
+    if (nextSpark <= 0 && tips.length && !flareAt){
       nextSpark = 0.25 + Math.random() * 0.55;
       const i = 2 + Math.floor(Math.random() * 3), tip = tips[i];   // from the three tall ones
       sparks.push({ x:tip[0], y:tip[1] + 4, age:0, life:0.55 + Math.random() * 0.35,
@@ -3779,6 +3811,159 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
     sparkEl.setAttribute('d', d);
   }
 
+  // the burst: shards picked from inside the flame's own shape (so it reads as the shape breaking
+  // apart) blow out from its middle (the ones from its tongues carried on up), with a puff of fine
+  // dust and a few embers in the accent colour. Most are flung all the way to the black blocks
+  // round the opening and land against them as pixels (black squares a third of a block, on the
+  // blocks' own grid), each going when the block it hit goes, so the burst ends in the blocks and
+  // leaves with them; the rest become pixels where they slow, and go as the blocks start to
+  let flareAt = 0, burstAt = 0, flakes = [], seeds = [];
+  let fx = 0, fy = 0, fr = 0;            // the flame's last drift and tilt (frozen at the burst)
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const ACCENT = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#B4371F';
+  // where the pieces come from, picked as it starts to flare (one frame's work, out of the burst's)
+  function pick(){
+    const inside = typeof body.isPointInFill === 'function' && typeof DOMPoint === 'function'
+      ? function(x, y){ return body.isPointInFill(new DOMPoint(x, y)); }
+      : function(x, y){ return Math.hypot((x - 100) / 52, (y - 125) / 62) < 1; };
+    seeds = [];
+    for (let tries = 0; seeds.length < SHARDS + DUST && tries < (SHARDS + DUST) * 5; tries++){
+      const x = 18 + Math.random() * 164, y = Math.random() * 186;
+      if (inside(x, y)) seeds.push([x, y]);
+    }
+  }
+  function add(tag, attrs){
+    const el = document.createElementNS(SVGNS, tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    ash.appendChild(el);
+    return el;
+  }
+  // a broken shard: 3 to 5 corners at uneven distances round its middle
+  function shard(size){
+    const n = 3 + Math.floor(Math.random() * 3), a0 = Math.random() * 6.28;
+    let d = '';
+    for (let i = 0; i < n; i++){
+      const a = a0 + i / n * 6.28 + (Math.random() - 0.5) * 0.9, r = size * (0.5 + Math.random() * 0.5);
+      d += (i ? 'L' : 'M') + (Math.cos(a) * r).toFixed(2) + ' ' + (Math.sin(a) * r).toFixed(2);
+    }
+    return d + 'Z';
+  }
+  // the blocks' grid (About pixels shares it as panel.pixelGrid), in the svg's own units: where it
+  // starts and the size of a pixel (a third of a block). The ash layer sits outside the drifting, tilting flame, so it's square to it
+  let grid = null;
+  function measure(){
+    const r = svg.getBoundingClientRect(), pr = panel.getBoundingClientRect(), u = r.width / 200;
+    const g = panel.pixelGrid || { x0:0, y0:0, cell:18 };
+    grid = { u:u, ox:(pr.left + g.x0 - r.left) / u, oy:(pr.top + g.y0 - r.top) / u, cell:g.cell / 3 / u,
+             sx:r.left - pr.left, sy:r.top - pr.top };   // the svg's corner in the panel's px
+  }
+  // the corner of the cell a point is in
+  function snapTo(v, o){ return o + Math.floor((v - o) / grid.cell) * grid.cell; }
+  function explode(scale){
+    measure();
+    const c = Math.cos(fr * Math.PI / 180), s = Math.sin(fr * Math.PI / 180);
+    // from the flame's own units (flared from its base, tilted round it, drifted) into the svg's
+    const at = function(p){
+      const x = 100 + (p[0] - 100) * scale - 100, y = 182 + (p[1] - 182) * scale - 182;
+      return [100 + x * c - y * s + fx, 182 + x * s + y * c + fy];
+    };
+    const mid = at([100, 130]);
+    const out = function(p, lo, hi){
+      const dx = p[0] - mid[0], dy = p[1] - mid[1], d = Math.hypot(dx, dy) || 1;
+      const speed = (lo + Math.random() * (hi - lo)) * (0.55 + 0.45 * Math.min(1, d / 60));
+      return [dx / d * speed + (Math.random() - 0.5) * 50, dy / d * speed - 30 - Math.random() * 30 - (p[1] < mid[1] - 30 ? 60 : 0)];
+    };
+    flakes = [];
+    const exitAt = burstAt + BLOCKS_MS;
+    seeds.forEach(function(sd, i){
+      const p = at(sd), dust = i >= SHARDS, v = out(p, dust ? 220 : 200, dust ? 460 : 430);
+      const el = dust ? add('circle', { r:(0.7 + Math.random() * 0.9).toFixed(2), fill:'#17181C' })
+                      : add('path', { d:shard(2.4 + Math.random() * 3.2), fill:'#17181C' });
+      const f = { el:el, kind:dust ? 'dust' : 'shard', x:p[0], y:p[1], vx:v[0], vy:v[1],
+                  a:Math.random() * 360, spin:(Math.random() - 0.5) * 900, age:0,
+                  life:dust ? 0.22 + Math.random() * 0.18 : 1, ph:Math.random() * 6.3,
+                  pixAt:PIX_AT * (0.7 + Math.random() * 0.6), goneAt:exitAt + Math.random() * 90 };
+      // most shards are thrown at the blocks: along their way out to the first block there, to
+      // land against it as a pixel, and go when that block goes
+      if (!dust && panel.pixelHit && Math.random() < THROWN){
+        const sp = Math.hypot(v[0], v[1]) || 1, dx = v[0] / sp, dy = v[1] / sp;
+        const X = grid.sx + p[0] * grid.u, Y = grid.sy + p[1] * grid.u;
+        const hit = panel.pixelHit(X, Y, dx, dy);
+        if (hit){
+          const back = hit.d - grid.cell * grid.u * (0.3 + Math.random() * 1.4);   // just short of it
+          f.tx = (X + dx * back - grid.sx) / grid.u; f.ty = (Y + dy * back - grid.sy) / grid.u;
+          f.x0 = p[0]; f.y0 = p[1];
+          f.fly = FLY_MIN + Math.random() * (FLY_MAX - FLY_MIN);
+          f.goneAt = exitAt + (1 - hit.k) * BLOCKS_OUT_MS;
+          f.kind = 'thrown';
+          // most land as a pixel, a third of a block; some as two thirds; some as a whole block,
+          // so the black visibly grows where the burst hits it
+          const r = Math.random();
+          f.size = r < 0.5 ? 1 : r < 0.8 ? 2 : 3;
+        }
+      }
+      flakes.push(f);
+    });
+    for (let i = 0; i < EMBERS; i++){
+      const p = at(seeds[Math.floor(Math.random() * seeds.length)] || [100, 120]), v = out(p, 180, 320);
+      flakes.push({ el:add('circle', { r:(1.3 + Math.random() * 1).toFixed(2), fill:ACCENT }), kind:'ember',
+                    x:p[0], y:p[1], vx:v[0] * 0.8, vy:v[1] - 60, a:0, spin:0, age:0, life:0.3 + Math.random() * 0.2, ph:Math.random() * 6.3 });
+    }
+  }
+  // a shard becomes a pixel: a black square on the blocks' grid, a third of a block
+  // (a bigger one sits on the grid of its own size, so a whole one lines up with the blocks)
+  function pixel(p){
+    const n = p.size || 1, c = grid.cell * n;
+    p.el.setAttribute('d', 'M0 0h' + c.toFixed(3) + 'v' + c.toFixed(3) + 'h-' + c.toFixed(3) + 'Z');
+    p.el.setAttribute('fill', '#0b0b0b');
+    p.vx = p.vy = 0;
+    p.kind = 'pixel';
+    const x = grid.ox + Math.floor((p.x - grid.ox) / c) * c, y = grid.oy + Math.floor((p.y - grid.oy) / c) * c;
+    p.el.setAttribute('transform', 'translate(' + x.toFixed(2) + ' ' + y.toFixed(2) + ')');
+  }
+  function drift(){
+    const now = performance.now();
+    flakes = flakes.filter(function(p){
+      p.age += dt;
+      if (p.kind === 'pixel'){
+        // a pixel stays put, then blinks out with its block (or as the blocks start to go)
+        if (now >= p.goneAt){ p.el.remove(); return false; }
+        return true;
+      }
+      const k = p.age / p.life;
+      if (k >= 1 && p.kind !== 'shard'){ p.el.remove(); return false; }
+      const drag = Math.exp(-dt * (p.kind === 'ember' ? 3 : 6));         // the blast dies off fast
+      p.vx *= drag; p.vy = p.vy * drag - (p.kind === 'shard' ? 20 : 50) * dt;
+      p.x += (p.vx + (p.kind === 'ember' ? 6 : 10) * Math.sin(p.age * 7 + p.ph)) * dt; p.y += p.vy * dt;
+      if (p.kind === 'ember'){
+        p.el.setAttribute('transform', 'translate(' + p.x.toFixed(2) + ' ' + p.y.toFixed(2) + ') scale(' + (1 - k * 0.6).toFixed(3) + ')');
+        p.el.setAttribute('opacity', ((1 - smoothstep(0.4, 1, k)) * (0.75 + 0.25 * Math.sin(p.age * 40 + p.ph))).toFixed(3));
+        return true;
+      }
+      if (p.kind === 'thrown'){
+        // flung at the blocks, fast then slowing as it gets there, spinning down; there it
+        // becomes a pixel against the block it hit
+        const k = Math.min(1, p.age / p.fly), e = 1 - Math.pow(1 - k, 3);
+        p.x = p.x0 + (p.tx - p.x0) * e; p.y = p.y0 + (p.ty - p.y0) * e;
+        if (k >= 1){ pixel(p); return true; }
+        p.a += p.spin * (1 - e) * dt;
+        p.el.setAttribute('transform', 'translate(' + p.x.toFixed(2) + ' ' + p.y.toFixed(2) + ') rotate(' + p.a.toFixed(1) + ')');
+        return true;
+      }
+      if (p.kind === 'dust'){
+        p.el.setAttribute('transform', 'translate(' + p.x.toFixed(2) + ' ' + p.y.toFixed(2) + ')');
+        p.el.setAttribute('opacity', (1 - k).toFixed(3));
+        return true;
+      }
+      // the rest turn into pixels where they are, and go as the blocks start to
+      if (p.age >= p.pixAt){ pixel(p); return true; }
+      p.a += p.spin * dt; p.spin *= drag;
+      p.el.setAttribute('transform', 'translate(' + p.x.toFixed(2) + ' ' + p.y.toFixed(2) + ') rotate(' + p.a.toFixed(1) + ')');
+      return true;
+    });
+  }
+
+  function smoothstep(a, b, x){ x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }
   function setFace(name){
     current = name;
     aim(state.eyes[0], FACES[name].eyes[0]); aim(state.eyes[1], FACES[name].eyes[1]); aim(state.mouth, FACES[name].mouth);
@@ -3793,12 +3978,31 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
     mouthEl.setAttribute('d', mouthPath(m, L.x));
     mouthEl.setAttribute('opacity', Math.max(0, Math.min(1, m.a)).toFixed(3));
     const clamp = function(v){ return Math.max(-DRAG_MAX, Math.min(DRAG_MAX, v)); };
-    body.setAttribute('d', flamePath(t, clamp(-pos.x.v * DRAG), clamp(-pos.y.v * DRAG)));
-    if (!still) burn();
+    // leaving: it flares (swells from its base, tongues surging, flickering wild), then bursts;
+    // the shape fades out under the flakes in the first few frames of the burst, and a faint ring
+    // goes out from it
+    const now = performance.now();
+    const f = flareAt ? smoothstep(0, 1, Math.min(1, (now - flareAt) / FLARE_MS)) : 0;
+    if (flareAt && !burstAt && f >= 1){ burstAt = now; explode(1 + 0.1 * f); sparks = []; }
+    const b = burstAt ? (now - burstAt) / 1000 : 0;
+    const sc = 1 + 0.1 * f * f, shake = burstAt ? 0 : 1.6 * f * Math.sin(now * 0.11);   // trembling as it swells
+    core.setAttribute('transform', f ? 'translate(' + (100 + shake).toFixed(2) + ' 182) scale(' + sc.toFixed(3) + ') translate(-100 -182)' : '');
+    core.setAttribute('opacity', burstAt ? Math.max(0, 1 - b / 0.06).toFixed(3) : '1');
+    if (burstAt){
+      const r = Math.min(1, b / 0.38), e = 1 - Math.pow(1 - r, 3);
+      ring.setAttribute('r', (34 + 70 * e).toFixed(1));
+      ring.setAttribute('stroke-width', (3 * (1 - e) + 0.4).toFixed(2));
+      ring.setAttribute('opacity', (0.3 * (1 - r)).toFixed(3));
+    }
+    if (!burstAt || b < 0.07) body.setAttribute('d', flamePath(t, clamp(-pos.x.v * DRAG), clamp(-pos.y.v * DRAG), 1 + 0.3 * f, f));
+    if (!still){ burn(); drift(); }
     // never quite still: a slow bob and rock from its base; drifted toward the cursor, tilted into it
-    flame.setAttribute('transform', still ? '' :
-      'translate(' + (pos.x.x + 1.2 * Math.sin(t * 0.7)).toFixed(2) + ' ' + (pos.y.x + 2.2 * Math.sin(t * 1.6)).toFixed(2) + ') rotate(' +
-      (1.6 * Math.sin(t * 1.1) + pos.x.x * 0.25 + pos.x.v * 0.04).toFixed(2) + ' 100 182)');
+    // (held where it was once it bursts, so the ash doesn't follow the cursor)
+    if (!burstAt && !still){
+      fx = pos.x.x + 1.2 * Math.sin(t * 0.7); fy = pos.y.x + 2.2 * Math.sin(t * 1.6);
+      fr = 1.6 * Math.sin(t * 1.1) + pos.x.x * 0.25 + pos.x.v * 0.04;
+      flame.setAttribute('transform', 'translate(' + fx.toFixed(2) + ' ' + fy.toFixed(2) + ') rotate(' + fr.toFixed(2) + ' 100 182)');
+    }
   }
   function frame(now){
     dt = Math.min(0.05, (now - prev) / 1000); prev = now;
@@ -3833,14 +4037,36 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
     run();
   }, { passive:true });
 
-  // runs only while ABOUT is open (and through its fade out); back to its own face for next time
+  // leaving: the pop-up code calls panel.exit (About pixels' blocks going back out) and closes
+  // when it's done; ahead of that, the words fade and the flame flares and bursts
+  const blocksOut = panel.exit;
+  panel.exit = function(){
+    const rest = function(){ return blocksOut ? blocksOut(still ? undefined : BLOCKS_OUT_MS) : undefined; };
+    if (still || !panel.classList.contains('is-open')) return Promise.resolve().then(rest);
+    words.classList.add('is-leaving');     // (on the words, not the panel: About pixels restarts on any panel class change)
+    return new Promise(function(done){
+      setTimeout(function(){
+        pick();
+        flareAt = performance.now();
+        setFace('furious');                // it screws its face up as it flares
+        run();
+        setTimeout(done, FLARE_MS + BLOCKS_MS);
+      }, FLARE_AT);
+    }).then(rest);
+  };
+
+  // back to its own face, whole and lit, for next time
+  function reset(){
+    setFace('fierce'); aim(state.look, { x:0, y:0 }); aim(pos, { x:0, y:0 }); all().forEach(snap); snap(pos);
+    sparks = []; dt = 0; flareAt = burstAt = 0; words.classList.remove('is-leaving');
+    flakes.forEach(function(p){ p.el.remove(); }); flakes = []; ring.setAttribute('opacity', '0');
+    draw();
+  }
+  // runs only while ABOUT is open (and through its fade out); reset once it's out of sight, or
+  // at once if ABOUT opens again before that
   new MutationObserver(function(){
-    if (panel.classList.contains('is-open')){ run(); return; }
+    if (panel.classList.contains('is-open')){ if (flareAt) reset(); run(); return; }
     travel = 0; px = null; stopAt = performance.now() + 700;
-    setTimeout(function(){
-      if (panel.classList.contains('is-open')) return;
-      setFace('fierce'); aim(state.look, { x:0, y:0 }); aim(pos, { x:0, y:0 }); all().forEach(snap); snap(pos);
-      sparks = []; dt = 0; draw();
-    }, 700);
+    setTimeout(function(){ if (!panel.classList.contains('is-open')) reset(); }, 700);
   }).observe(panel, { attributes:true, attributeFilter:['class'] });
 })();
