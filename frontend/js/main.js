@@ -3738,8 +3738,9 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const STEP = 80, GAP_MS = 260;       // cursor travel per new face, and the least time between two
   const K = 170, DAMP = 23;            // the springs every value of the face rides on (~0.35s, a hair of overshoot)
-  const KP = 38, DP = 10.5;            // the softer, slower one it drifts toward the cursor on
-  const REACH_X = 11, REACH_Y = 7;     // how far it drifts, in the 200-unit box (~10px across)
+  const KP = 60, DP = 12.5;            // the softer one it drifts toward the cursor on (~0.5s; it was 38 / 10.5)
+  const REACH_X = 28, REACH_Y = 18;    // how far it drifts, in the 200-unit box (~27px across; the owner
+                                       // asked for it to follow more: it was 11 / 7)
   const DRAG = 0.1, DRAG_MAX = 14;     // its tips trail by its speed times this, at most this far
   const names = Object.keys(FACES);
 
@@ -3797,7 +3798,7 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
     // never quite still: a slow bob and rock from its base; drifted toward the cursor, tilted into it
     flame.setAttribute('transform', still ? '' :
       'translate(' + (pos.x.x + 1.2 * Math.sin(t * 0.7)).toFixed(2) + ' ' + (pos.y.x + 2.2 * Math.sin(t * 1.6)).toFixed(2) + ') rotate(' +
-      (1.6 * Math.sin(t * 1.1) + pos.x.x * 0.35 + pos.x.v * 0.04).toFixed(2) + ' 100 182)');
+      (1.6 * Math.sin(t * 1.1) + pos.x.x * 0.25 + pos.x.v * 0.04).toFixed(2) + ' 100 182)');
   }
   function frame(now){
     dt = Math.min(0.05, (now - prev) / 1000); prev = now;
@@ -3817,8 +3818,8 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
     // rests, so its own drift doesn't feed back)
     const r = svg.getBoundingClientRect(), u = r.width / 200;
     const dx = e.clientX - (r.left + r.width / 2 - pos.x.x * u), dy = e.clientY - (r.top + r.height * 0.69 - pos.y.x * u);
-    const d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 400);
-    aim(state.look, { x:dx / d * 5 * k, y:dy / d * 3.5 * k });
+    const d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 300);
+    aim(state.look, { x:dx / d * 7 * k, y:dy / d * 5 * k });
     if (still) snap(state.look);
     else aim(pos, { x:dx / d * REACH_X * k, y:dy / d * REACH_Y * k });
     if (px !== null) travel += Math.hypot(e.clientX - px, e.clientY - py);
