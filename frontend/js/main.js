@@ -3597,8 +3597,8 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
 })();
 
 /* About face (home, #whois): an ink flame beside the words, our own character (the owner's
-   reference was someone else's fireball logo). It burns the whole time ABOUT is open: each tongue
-   is its own flame rooted in the head, shooting up and dropping back unevenly (noise, not a sine),
+   reference was someone else's fireball logo). All of it burns the whole time ABOUT is open: the
+   head's edge licked by flames running up it, and each tongue its own flame rooted in the head, shooting up and dropping back unevenly (noise, not a sine),
    swaying, with a ripple running up it from root to tip; now and then a little flame breaks off a
    tip, rises and burns out; and the whole of it bobs and rocks from its base.
    It drifts a little toward the cursor on a soft spring, tilting into the move, and its tongues
@@ -3614,21 +3614,38 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   // smooth noise in -1..1: random-looking, but it glides (fire never repeats like a sine)
   function hash(n){ n = Math.sin(n * 127.1) * 43758.5453; return n - Math.floor(n); }
   function noise(x){ var i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return (hash(i) * (1 - u) + hash(i + 1) * u) * 2 - 1; }
-  // the head: round below, a dome above, where the tongues are rooted
-  var HEAD = 'M50 132 C50 104 72 90 100 90 C128 90 150 104 150 132 A50 50 0 0 1 50 132 Z';
+  // the head is a flame too: round below, rising to a point the tongues grow out of, its edge
+  // licked by waves of flame that run up both sides from its base, calm at the bottom and
+  // growing toward the top, where they run into the tongues
+  function headPath(t){
+    var pts = [], N = 64;
+    for (var i = 0; i < N; i++){
+      var th = Math.PI / 2 + i / N * Math.PI * 2;                         // from the bottom, round by the left
+      var c = Math.cos(th), sn = Math.sin(th);
+      // a flame's body: round below, its sides rising and drawing in to a point above
+      var x = 100 + 50 * c * (sn < 0 ? 1 + 0.3 * sn : 1), y = 132 + (sn < 0 ? 66 : 50) * sn;
+      var a = i / N * Math.PI * 2, u = (a <= Math.PI ? a : Math.PI * 2 - a) / Math.PI;   // 0 at the base .. 1 at the top
+      var side = a <= Math.PI ? 0 : 2.1;
+      var lick = (0.4 + 2.2 * u) * (0.65 * Math.sin(Math.PI * 2 * (2.6 * u - 1.5 * t) + side) + 0.35 * noise(u * 4 - t * 2.2 + side * 3));
+      pts.push([x + c * lick, y + sn * lick]);
+    }
+    return smooth(pts);
+  }
   // the tongues, each its own flame rooted in the head: root x, y; height; width at the root;
   // lean (how far its tip curls out, times its height); side: one of the two low on the sides
   var TONGUES = [
+    { x:60,  y:142, h:48, w:18, lean:-0.55, side:true },
     { x:66,  y:110, h:44, w:22, lean:-0.75, side:true },
     { x:72,  y:100, h:60, w:30, lean:-0.32 },
     { x:102, y:92,  h:86, w:36, lean:0.08 },
     { x:130, y:98,  h:62, w:30, lean:0.36 },
-    { x:136, y:108, h:42, w:20, lean:0.8, side:true }
+    { x:136, y:108, h:42, w:20, lean:0.8, side:true },
+    { x:140, y:140, h:46, w:17, lean:0.55, side:true }
   ];
   var tips = [];                       // where each tip is this frame (sparks leave from them)
   // t: time in seconds; dx, dy: how far the moving flame drags its tips back (the tallest the most)
   function flamePath(t, dx, dy){
-    var d = HEAD, S = 14;
+    var d = headPath(t), S = 14;
     tips = [];
     TONGUES.forEach(function(g, i){
       var seed = i * 17.3;
@@ -3745,7 +3762,7 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
     nextSpark -= dt;
     if (nextSpark <= 0 && tips.length){
       nextSpark = 0.25 + Math.random() * 0.55;
-      const i = 1 + Math.floor(Math.random() * 3), tip = tips[i];   // from the three tall ones
+      const i = 2 + Math.floor(Math.random() * 3), tip = tips[i];   // from the three tall ones
       sparks.push({ x:tip[0], y:tip[1] + 4, age:0, life:0.55 + Math.random() * 0.35,
                     r:2.6 + Math.random() * 2, rise:18 + Math.random() * 16, vx:(Math.random() - 0.5) * 14 + TONGUES[i].lean * 10 });
     }
