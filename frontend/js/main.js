@@ -3394,17 +3394,17 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   const html = document.documentElement;
   const header = document.querySelector('body.home header');
   if (!header || !html.classList.contains('preload')) return;
-  const HOLD_MS = 250;                          // bare black, before the first letter comes in
-  const SLIDE_MS = 700, SLIDE_SPREAD_MS = 360;  // each letter's slide up into view, easing in and out; first to last
+  const HOLD_MS = 210;                          // bare black, before the first letter comes in
+  const SLIDE_MS = 600, SLIDE_SPREAD_MS = 305;  // each letter's slide up into view, easing in and out; first to last
   const START_H = 2.1;                          // its height as it slides in, in slot widths
   // each step starts before the last one has settled, so it reads as one motion, not pieces
   // (the owner's ask): the black lifts as the row's last letters land, the letters grow as the
   // black clears the top, and they squash down as the last of them reaches full height
-  const LIFT_AT = 0.75, LIFT_MS = 720;          // the black slides up off the window, from 3/4 into the last letter's slide
+  const LIFT_AT = 0.75, LIFT_MS = 610;          // the black slides up off the window, from 3/4 into the last letter's slide
   const GROW_AT = 0.55;                         // the letters grow from this far into the lift
-  const GROW_MS = 500, GROW_SPREAD_MS = 280;    // each letter's rise (unhurried, the owner's ask); first to last letter
+  const GROW_MS = 425, GROW_SPREAD_MS = 240;    // each letter's rise (unhurried, the owner's ask); first to last letter
   const SQUASH_AT = 0.85;                       // they squash from this far into the last letter's rise
-  const SQUASH_MS = 670, SQUASH_SPREAD_MS = 260;
+  const SQUASH_MS = 570, SQUASH_SPREAD_MS = 220;  // all ~15% shorter than before (the owner asked for slightly faster): ~2.7s
   const PAD = 16;                               // the row's margin, the header's own 1rem
   const FILL = 0.84;                            // of its slot a letter fills, the rest is spacing
   const FONT_WAIT_MS = 2500;
