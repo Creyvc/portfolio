@@ -3597,9 +3597,12 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
 })();
 
 /* About face (home, #whois): an ink flame beside the words, our own character (the owner's
-   reference was someone else's fireball logo). It's never quite still: its tongues flicker and it
-   bobs, drifts and rocks from its base the whole time ABOUT is open, and its eyes lean a little
-   toward the cursor. While the cursor moves, every STEP px of travel (at most every GAP_MS) gives it
+   reference was someone else's fireball logo). It burns the whole time ABOUT is open: each tongue
+   is its own flame rooted in the head, shooting up and dropping back unevenly (noise, not a sine),
+   swaying, with a ripple running up it from root to tip; now and then a little flame breaks off a
+   tip, rises and burns out; and the whole of it bobs and rocks from its base.
+   It drifts a little toward the cursor on a soft spring, tilting into the move, and its tongues
+   trail behind as it goes (they're pushed by its speed); its eyes look that way too. While the cursor moves, every STEP px of travel (at most every GAP_MS) gives it
    a new face, never the same one twice running; when the cursor stops, the face holds. Every face
    is the same few numbers (each eye an ellipse cut by a slanted top lid and a bottom lid that can
    bow up into a smile, the mouth a lens that can be a line, a smile, a frown or an O), each riding
@@ -3608,38 +3611,71 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
 (function(){
   var EYE0 = { x:0, y:0, rx:10, ry:12, lin:-1.3, lout:-1.3, bot:1.3, smile:0 };
   var MOUTH0 = { w:0, y:0, top:0, bottom:0, a:0 };
-  // the flame's tongues, left to right: its tip, then the notch after it (the last runs down
-  // to the body's right side); lean -1 bends it left, +1 right; a, b = how far it sways and lifts
+  // smooth noise in -1..1: random-looking, but it glides (fire never repeats like a sine)
+  function hash(n){ n = Math.sin(n * 127.1) * 43758.5453; return n - Math.floor(n); }
+  function noise(x){ var i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return (hash(i) * (1 - u) + hash(i + 1) * u) * 2 - 1; }
+  // the head: round below, a dome above, where the tongues are rooted
+  var HEAD = 'M50 132 C50 104 72 90 100 90 C128 90 150 104 150 132 A50 50 0 0 1 50 132 Z';
+  // the tongues, each its own flame rooted in the head: root x, y; height; width at the root;
+  // lean (how far its tip curls out, times its height); side: one of the two low on the sides
   var TONGUES = [
-    { tx:34,  ty:80, nx:58,  ny:100, lean:-1, a:2.5, b:3 },
-    { tx:66,  ty:50, nx:88,  ny:80,  lean:-1, a:3.5, b:5 },
-    { tx:112, ty:14, nx:122, ny:78,  lean:1,  a:4.5, b:6 },
-    { tx:156, ty:50, nx:150, ny:132, lean:1,  a:3,   b:4 }
+    { x:66,  y:110, h:44, w:22, lean:-0.75, side:true },
+    { x:72,  y:100, h:60, w:30, lean:-0.32 },
+    { x:102, y:92,  h:86, w:36, lean:0.08 },
+    { x:130, y:98,  h:62, w:30, lean:0.36 },
+    { x:136, y:108, h:42, w:20, lean:0.8, side:true }
   ];
-  function flamePath(t){
-    var f = function(n){ return n.toFixed(1); };
-    var px = 50, py = 132, d = 'M50 132';
-    // full, outward-bellying outer edge; or a hollowed inner one
-    function full(x0, y0, x1, y1, out){ var h = Math.abs(y1 - y0);
-      return y1 < y0 ? ' C' + f(x0 + out * 9) + ' ' + f(y0 - h * 0.55) + ' ' + f(x1 - out * 7) + ' ' + f(y1 + h * 0.3) + ' ' + f(x1) + ' ' + f(y1)
-                     : ' C' + f(x0 - out * 7) + ' ' + f(y0 + h * 0.3) + ' ' + f(x1 + out * 9) + ' ' + f(y1 - h * 0.55) + ' ' + f(x1) + ' ' + f(y1); }
-    function hollow(x0, y0, x1, y1){ var dx = x1 - x0, h = Math.abs(y1 - y0);
-      return y1 > y0 ? ' C' + f(x0 + dx * 0.1) + ' ' + f(y0 + h * 0.45) + ' ' + f(x1 - dx * 0.35) + ' ' + f(y1 - h * 0.15) + ' ' + f(x1) + ' ' + f(y1)
-                     : ' C' + f(x0 + dx * 0.35) + ' ' + f(y0 - h * 0.15) + ' ' + f(x1 - dx * 0.1) + ' ' + f(y1 + h * 0.45) + ' ' + f(x1) + ' ' + f(y1); }
+  var tips = [];                       // where each tip is this frame (sparks leave from them)
+  // t: time in seconds; dx, dy: how far the moving flame drags its tips back (the tallest the most)
+  function flamePath(t, dx, dy){
+    var d = HEAD, S = 14;
+    tips = [];
     TONGUES.forEach(function(g, i){
-      var k = i * 1.7, last = i === TONGUES.length - 1;
-      var tx = g.tx + g.a * Math.sin(t * 2.3 + k) + 1.2 * Math.sin(t * 5.1 + k * 2);
-      var ty = g.ty + g.b * Math.sin(t * 3.1 + k * 1.3);
-      var nx = last ? g.nx : g.nx + 1.5 * Math.sin(t * 2.7 + k), ny = last ? g.ny : g.ny + 2 * Math.sin(t * 3.4 + k);
-      d += g.lean < 0 ? full(px, py, tx, ty, -1) + hollow(tx, ty, nx, ny)
-                      : hollow(px, py, tx, ty) + full(tx, ty, nx, ny, 1);
-      px = nx; py = ny;
+      var seed = i * 17.3;
+      // it shoots up and drops back, unevenly; sways slowly; and a ripple runs up it, root to tip
+      var H = g.h * (1 + 0.16 * noise(t * 2.4 + seed) + 0.05 * noise(t * 7 + seed)) - (dy || 0) * 0.4;
+      var sway = 6 * noise(t * 1.1 + seed + 5) + (dx || 0);
+      var left = [], right = [];
+      var spine = function(s){ return [
+        g.x + g.lean * g.h * Math.pow(s, 1.6) + sway * s * s + 4.5 * Math.pow(s, 1.3) * Math.sin(Math.PI * 2 * (1.7 * t - 1.1 * s) + seed),
+        g.y - H * s ]; };
+      for (var j = 0; j <= S; j++){
+        var s = j / S, p = spine(s), q = spine(Math.min(1, s + 0.02)), r = spine(Math.max(0, s - 0.02));
+        var tx = q[0] - r[0], ty = q[1] - r[1], l = Math.hypot(tx, ty) || 1;
+        // a teardrop: fullest a little above the root, narrowing to the tip, breathing a little
+        // (the side ones narrower again right at the root, so they don't poke out of the head's sides)
+        var hw = g.w / 2 * Math.pow(1 - s, 0.85) * (1 + 0.5 * s * (1 - s)) * (1 + 0.08 * noise(t * 3 + seed + s * 3)) *
+                 (g.side ? 0.5 + 0.5 * Math.min(1, s / 0.25) : 1);
+        left.push([p[0] + ty / l * hw, p[1] - tx / l * hw]);
+        right.push([p[0] - ty / l * hw, p[1] + tx / l * hw]);
+        if (j === S) tips.push(p);
+      }
+      // sunk well into the head at the root (and in toward its middle, so the side ones don't
+      // bulge out of its sides), so it grows out of it seamlessly
+      var root = spine(0), inX = root[0] + (100 - root[0]) * 0.3;
+      var pts = [[inX - g.w * 0.25, root[1] + 12]].concat(left.slice(0, S), [left[S]], right.slice(0, S).reverse(), [[inX + g.w * 0.25, root[1] + 12]]);
+      d += ' ' + smooth(pts);
     });
-    return d + ' A50 50 0 0 1 50 132 Z';
+    return d;
+  }
+  // a small flame broken off a tip: a teardrop, point up
+  function sparkPath(x, y, r){
+    return 'M' + x.toFixed(1) + ' ' + (y - r * 2.4).toFixed(1) + ' Q' + (x + r * 1.1).toFixed(1) + ' ' + (y - r).toFixed(1) + ' ' + (x + r).toFixed(1) + ' ' + y.toFixed(1) +
+           ' A' + r.toFixed(2) + ' ' + r.toFixed(2) + ' 0 1 1 ' + (x - r).toFixed(1) + ' ' + y.toFixed(1) + ' Q' + (x - r * 1.1).toFixed(1) + ' ' + (y - r).toFixed(1) + ' ' + x.toFixed(1) + ' ' + (y - r * 2.4).toFixed(1) + 'Z';
+  }
+  // a closed, smooth curve through points (Catmull-Rom as cubics)
+  function smooth(pts){
+    var n = pts.length, f = function(v){ return v.toFixed(2); }, d = 'M' + f(pts[0][0]) + ' ' + f(pts[0][1]);
+    for (var i = 0; i < n; i++){
+      var a = pts[(i - 1 + n) % n], b = pts[i], c = pts[(i + 1) % n], e = pts[(i + 2) % n];
+      d += ' C' + f(b[0] + (c[0] - a[0]) / 6) + ' ' + f(b[1] + (c[1] - a[1]) / 6) + ' ' +
+                  f(c[0] - (e[0] - b[0]) / 6) + ' ' + f(c[1] - (e[1] - b[1]) / 6) + ' ' + f(c[0]) + ' ' + f(c[1]);
+    }
+    return d + 'Z';
   }
   // an eye: an ellipse cut by a slanted top lid and a bottom lid that can bow up (a smile)
   function eyePath(e, cx, cy, dir){   // dir: +1 when the inner corner is to the right
-    var pts = [], N = 44, rx = Math.max(0.5, e.rx), ry = Math.max(0.5, e.ry);
+    var pts = [], N = 48, rx = Math.max(0.5, e.rx), ry = Math.max(0.5, e.ry);
     e = Object.assign({}, e, { rx:rx, ry:ry });
     for (var i = 0; i < N; i++){
       var th = i / N * Math.PI * 2;
@@ -3649,9 +3685,9 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
       var q = (x - cx - e.x) / e.rx;
       var bot = cy + e.y + e.ry * e.bot - e.ry * e.smile * (1 - q * q);
       y = Math.max(Math.min(y, bot), top);
-      pts.push(x.toFixed(1) + ' ' + y.toFixed(1));
+      pts.push([x, y]);
     }
-    return 'M' + pts.join(' L') + 'Z';
+    return smooth(pts);
   }
   function mouthPath(m, dx){
     var y = 158 + m.y, c = 100 + (dx || 0), w = Math.max(0, m.w);
@@ -3680,11 +3716,14 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   const panel = document.getElementById('whois');
   const svg = panel && panel.querySelector('.whois-avatar svg');
   if (!svg) return;
-  const flame = svg.querySelector('.flame'), body = svg.querySelector('.flame-body');
+  const flame = svg.querySelector('.flame'), body = svg.querySelector('.flame-body'), sparkEl = svg.querySelector('.flame-sparks');
   const eyeEls = svg.querySelectorAll('.flame-eye'), mouthEl = svg.querySelector('.flame-mouth');
   const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const STEP = 80, GAP_MS = 260;       // cursor travel per new face, and the least time between two
   const K = 170, DAMP = 23;            // the springs every value of the face rides on (~0.35s, a hair of overshoot)
+  const KP = 38, DP = 10.5;            // the softer, slower one it drifts toward the cursor on
+  const REACH_X = 11, REACH_Y = 7;     // how far it drifts, in the 200-unit box (~10px across)
+  const DRAG = 0.1, DRAG_MAX = 14;     // its tips trail by its speed times this, at most this far
   const names = Object.keys(FACES);
 
   // every number of the face (both eyes, the mouth, where it looks) is a spring heading for its
@@ -3692,13 +3731,35 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   function springs(o){ const s = {}; for (const k in o) s[k] = { x:o[k], v:0, to:o[k] }; return s; }
   const state = { eyes:[springs(FACES.fierce.eyes[0]), springs(FACES.fierce.eyes[1])],
                   mouth:springs(FACES.fierce.mouth), look:springs({ x:0, y:0 }) };
+  const pos = springs({ x:0, y:0 });
   function aim(s, o){ for (const k in o) s[k].to = o[k]; }
   function snap(s){ for (const k in s){ s[k].x = s[k].to; s[k].v = 0; } }
   function all(){ return state.eyes.concat([state.mouth, state.look]); }
   function val(s){ const o = {}; for (const k in s) o[k] = s[k].x; return o; }
 
   let current = 'fierce', travel = 0, last = 0, px = null, py = null;
-  let raf = 0, prev = 0, t = 0, stopAt = 0;
+  let raf = 0, prev = 0, t = 0, stopAt = 0, dt = 0;
+  // every so often a little flame breaks off a tip, rises and burns out
+  let sparks = [], nextSpark = 0.4;
+  function burn(){
+    nextSpark -= dt;
+    if (nextSpark <= 0 && tips.length){
+      nextSpark = 0.25 + Math.random() * 0.55;
+      const i = 1 + Math.floor(Math.random() * 3), tip = tips[i];   // from the three tall ones
+      sparks.push({ x:tip[0], y:tip[1] + 4, age:0, life:0.55 + Math.random() * 0.35,
+                    r:2.6 + Math.random() * 2, rise:18 + Math.random() * 16, vx:(Math.random() - 0.5) * 14 + TONGUES[i].lean * 10 });
+    }
+    let d = '';
+    sparks = sparks.filter(function(p){
+      p.age += dt;
+      const k = p.age / p.life;
+      if (k >= 1) return false;
+      const up = 1 - (1 - k) * (1 - k);                                   // quick off the tip, slowing
+      d += sparkPath(p.x + p.vx * k + 2 * Math.sin(p.age * 9), p.y - p.rise * up, p.r * Math.pow(1 - k, 0.8)) + ' ';
+      return true;
+    });
+    sparkEl.setAttribute('d', d);
+  }
 
   function setFace(name){
     current = name;
@@ -3713,17 +3774,20 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
     eyeEls[1].setAttribute('d', eyePath(e1, 118, 138, -1));
     mouthEl.setAttribute('d', mouthPath(m, L.x));
     mouthEl.setAttribute('opacity', Math.max(0, Math.min(1, m.a)).toFixed(3));
-    body.setAttribute('d', flamePath(t));
-    // never quite still: a slow bob, drift and rock from its base, leaning a little to the cursor
+    const clamp = function(v){ return Math.max(-DRAG_MAX, Math.min(DRAG_MAX, v)); };
+    body.setAttribute('d', flamePath(t, clamp(-pos.x.v * DRAG), clamp(-pos.y.v * DRAG)));
+    if (!still) burn();
+    // never quite still: a slow bob and rock from its base; drifted toward the cursor, tilted into it
     flame.setAttribute('transform', still ? '' :
-      'translate(' + (1.8 * Math.sin(t * 0.7)).toFixed(2) + ' ' + (2.2 * Math.sin(t * 1.6)).toFixed(2) + ') rotate(' +
-      (1.6 * Math.sin(t * 1.1) + L.x * 0.5).toFixed(2) + ' 100 182)');
+      'translate(' + (pos.x.x + 1.2 * Math.sin(t * 0.7)).toFixed(2) + ' ' + (pos.y.x + 2.2 * Math.sin(t * 1.6)).toFixed(2) + ') rotate(' +
+      (1.6 * Math.sin(t * 1.1) + pos.x.x * 0.35 + pos.x.v * 0.04).toFixed(2) + ' 100 182)');
   }
   function frame(now){
-    const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
+    dt = Math.min(0.05, (now - prev) / 1000); prev = now;
     t += dt;
     all().forEach(function(s){ for (const k in s){ const p = s[k];
       p.v += (K * (p.to - p.x) - DAMP * p.v) * dt; p.x += p.v * dt; } });
+    for (const k in pos){ const p = pos[k]; p.v += (KP * (p.to - p.x) - DP * p.v) * dt; p.x += p.v * dt; }
     draw();
     if (panel.classList.contains('is-open') || now < stopAt) raf = requestAnimationFrame(frame);
     else raf = 0;
@@ -3732,12 +3796,14 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
 
   window.addEventListener('mousemove', function(e){
     if (!panel.classList.contains('is-open')){ px = null; return; }
-    // the eyes lean toward the cursor, a few units at most
-    const r = svg.getBoundingClientRect();
-    const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height * 0.69);
+    // the eyes look toward the cursor and the flame drifts a little that way (from where it
+    // rests, so its own drift doesn't feed back)
+    const r = svg.getBoundingClientRect(), u = r.width / 200;
+    const dx = e.clientX - (r.left + r.width / 2 - pos.x.x * u), dy = e.clientY - (r.top + r.height * 0.69 - pos.y.x * u);
     const d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 400);
-    aim(state.look, { x:dx / d * 4 * k, y:dy / d * 3 * k });
+    aim(state.look, { x:dx / d * 5 * k, y:dy / d * 3.5 * k });
     if (still) snap(state.look);
+    else aim(pos, { x:dx / d * REACH_X * k, y:dy / d * REACH_Y * k });
     if (px !== null) travel += Math.hypot(e.clientX - px, e.clientY - py);
     px = e.clientX; py = e.clientY;
     const now = performance.now();
@@ -3755,7 +3821,8 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
     travel = 0; px = null; stopAt = performance.now() + 700;
     setTimeout(function(){
       if (panel.classList.contains('is-open')) return;
-      setFace('fierce'); aim(state.look, { x:0, y:0 }); all().forEach(snap); draw();
+      setFace('fierce'); aim(state.look, { x:0, y:0 }); aim(pos, { x:0, y:0 }); all().forEach(snap); snap(pos);
+      sparks = []; dt = 0; draw();
     }, 700);
   }).observe(panel, { attributes:true, attributeFilter:['class'] });
 })();
