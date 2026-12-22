@@ -3595,3 +3595,167 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
     })(start);
   }
 })();
+
+/* About face (home, #whois): an ink flame beside the words, our own character (the owner's
+   reference was someone else's fireball logo). It's never quite still: its tongues flicker and it
+   bobs, drifts and rocks from its base the whole time ABOUT is open, and its eyes lean a little
+   toward the cursor. While the cursor moves, every STEP px of travel (at most every GAP_MS) gives it
+   a new face, never the same one twice running; when the cursor stops, the face holds. Every face
+   is the same few numbers (each eye an ellipse cut by a slanted top lid and a bottom lid that can
+   bow up into a smile, the mouth a lens that can be a line, a smile, a frown or an O), each riding
+   a spring, so one face flows into the next instead of swapping, and a change caught halfway turns
+   from where it is. It opens fierce. Reduced motion: no flicker or bob, faces change at once. */
+(function(){
+  var EYE0 = { x:0, y:0, rx:10, ry:12, lin:-1.3, lout:-1.3, bot:1.3, smile:0 };
+  var MOUTH0 = { w:0, y:0, top:0, bottom:0, a:0 };
+  // the flame's tongues, left to right: its tip, then the notch after it (the last runs down
+  // to the body's right side); lean -1 bends it left, +1 right; a, b = how far it sways and lifts
+  var TONGUES = [
+    { tx:34,  ty:80, nx:58,  ny:100, lean:-1, a:2.5, b:3 },
+    { tx:66,  ty:50, nx:88,  ny:80,  lean:-1, a:3.5, b:5 },
+    { tx:112, ty:14, nx:122, ny:78,  lean:1,  a:4.5, b:6 },
+    { tx:156, ty:50, nx:150, ny:132, lean:1,  a:3,   b:4 }
+  ];
+  function flamePath(t){
+    var f = function(n){ return n.toFixed(1); };
+    var px = 50, py = 132, d = 'M50 132';
+    // full, outward-bellying outer edge; or a hollowed inner one
+    function full(x0, y0, x1, y1, out){ var h = Math.abs(y1 - y0);
+      return y1 < y0 ? ' C' + f(x0 + out * 9) + ' ' + f(y0 - h * 0.55) + ' ' + f(x1 - out * 7) + ' ' + f(y1 + h * 0.3) + ' ' + f(x1) + ' ' + f(y1)
+                     : ' C' + f(x0 - out * 7) + ' ' + f(y0 + h * 0.3) + ' ' + f(x1 + out * 9) + ' ' + f(y1 - h * 0.55) + ' ' + f(x1) + ' ' + f(y1); }
+    function hollow(x0, y0, x1, y1){ var dx = x1 - x0, h = Math.abs(y1 - y0);
+      return y1 > y0 ? ' C' + f(x0 + dx * 0.1) + ' ' + f(y0 + h * 0.45) + ' ' + f(x1 - dx * 0.35) + ' ' + f(y1 - h * 0.15) + ' ' + f(x1) + ' ' + f(y1)
+                     : ' C' + f(x0 + dx * 0.35) + ' ' + f(y0 - h * 0.15) + ' ' + f(x1 - dx * 0.1) + ' ' + f(y1 + h * 0.45) + ' ' + f(x1) + ' ' + f(y1); }
+    TONGUES.forEach(function(g, i){
+      var k = i * 1.7, last = i === TONGUES.length - 1;
+      var tx = g.tx + g.a * Math.sin(t * 2.3 + k) + 1.2 * Math.sin(t * 5.1 + k * 2);
+      var ty = g.ty + g.b * Math.sin(t * 3.1 + k * 1.3);
+      var nx = last ? g.nx : g.nx + 1.5 * Math.sin(t * 2.7 + k), ny = last ? g.ny : g.ny + 2 * Math.sin(t * 3.4 + k);
+      d += g.lean < 0 ? full(px, py, tx, ty, -1) + hollow(tx, ty, nx, ny)
+                      : hollow(px, py, tx, ty) + full(tx, ty, nx, ny, 1);
+      px = nx; py = ny;
+    });
+    return d + ' A50 50 0 0 1 50 132 Z';
+  }
+  // an eye: an ellipse cut by a slanted top lid and a bottom lid that can bow up (a smile)
+  function eyePath(e, cx, cy, dir){   // dir: +1 when the inner corner is to the right
+    var pts = [], N = 44, rx = Math.max(0.5, e.rx), ry = Math.max(0.5, e.ry);
+    e = Object.assign({}, e, { rx:rx, ry:ry });
+    for (var i = 0; i < N; i++){
+      var th = i / N * Math.PI * 2;
+      var x = cx + e.x + e.rx * Math.cos(th), y = cy + e.y + e.ry * Math.sin(th);
+      var u = ((x - cx - e.x) / e.rx * dir + 1) / 2;                  // 0 outer corner .. 1 inner
+      var top = cy + e.y + e.ry * (e.lout + (e.lin - e.lout) * u);
+      var q = (x - cx - e.x) / e.rx;
+      var bot = cy + e.y + e.ry * e.bot - e.ry * e.smile * (1 - q * q);
+      y = Math.max(Math.min(y, bot), top);
+      pts.push(x.toFixed(1) + ' ' + y.toFixed(1));
+    }
+    return 'M' + pts.join(' L') + 'Z';
+  }
+  function mouthPath(m, dx){
+    var y = 158 + m.y, c = 100 + (dx || 0), w = Math.max(0, m.w);
+    return 'M' + (c - w).toFixed(1) + ' ' + y.toFixed(1) + ' Q' + c.toFixed(1) + ' ' + (y + m.top).toFixed(1) + ' ' + (c + w).toFixed(1) + ' ' + y.toFixed(1) +
+           ' Q' + c.toFixed(1) + ' ' + (y + m.bottom).toFixed(1) + ' ' + (c - w).toFixed(1) + ' ' + y.toFixed(1) + 'Z';
+  }
+  function eyes(o, r){ return [Object.assign({}, EYE0, o), Object.assign({}, EYE0, o, r || {})]; }
+  var FACES = {
+    fierce:  { eyes: eyes({ rx:14, ry:10, lin:0.15, lout:-0.75 }), mouth: {} },
+    calm:    { eyes: eyes({}), mouth: {} },
+    happy:   { eyes: eyes({ rx:12, ry:12, bot:1, smile:1.3, y:2 }), mouth: { w:7, top:5, bottom:7, a:1 } },
+    wow:     { eyes: eyes({ rx:11, ry:15, y:-2 }), mouth: { w:5, top:-6, bottom:7, a:1 } },
+    sleepy:  { eyes: eyes({ rx:12, lin:0.3, lout:0.3, y:2 }), mouth: { w:4, a:1 } },
+    sad:     { eyes: eyes({ lin:-0.75, lout:0.2, y:3 }), mouth: { w:7, top:-5, bottom:-5, y:2, a:1 } },
+    squint:  { eyes: eyes({ rx:12, ry:3.5 }), mouth: { w:6, top:3, bottom:3, a:1 } },
+    left:    { eyes: eyes({ x:-8 }), mouth: {} },
+    right:   { eyes: eyes({ x:8 }), mouth: {} },
+    up:      { eyes: eyes({ y:-8, ry:11 }), mouth: {} },
+    smug:    { eyes: eyes({ rx:12, lin:0.2, lout:0.05 }), mouth: { w:7, top:2, bottom:4, a:1 } },
+    wink:    { eyes: eyes({}, { rx:12, ry:12, bot:1, smile:1.3, y:2 }), mouth: { w:7, top:4, bottom:6, a:1 } },
+    doubt:   { eyes: eyes({ lin:0.35, lout:0.35, rx:11 }, { lin:-0.5, lout:-0.5, ry:13 }), mouth: { w:5, top:-1, bottom:-1, a:1 } },
+    furious: { eyes: eyes({ rx:13, ry:11, lin:0.5, lout:-0.55 }), mouth: { w:9, top:-3, bottom:5, a:1 } }
+  };
+  Object.keys(FACES).forEach(function(k){ FACES[k].mouth = Object.assign({}, MOUTH0, FACES[k].mouth); });
+
+  const panel = document.getElementById('whois');
+  const svg = panel && panel.querySelector('.whois-avatar svg');
+  if (!svg) return;
+  const flame = svg.querySelector('.flame'), body = svg.querySelector('.flame-body');
+  const eyeEls = svg.querySelectorAll('.flame-eye'), mouthEl = svg.querySelector('.flame-mouth');
+  const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const STEP = 80, GAP_MS = 260;       // cursor travel per new face, and the least time between two
+  const K = 170, DAMP = 23;            // the springs every value of the face rides on (~0.35s, a hair of overshoot)
+  const names = Object.keys(FACES);
+
+  // every number of the face (both eyes, the mouth, where it looks) is a spring heading for its
+  // target, so a new face flows out of whatever the last one was doing, even halfway there
+  function springs(o){ const s = {}; for (const k in o) s[k] = { x:o[k], v:0, to:o[k] }; return s; }
+  const state = { eyes:[springs(FACES.fierce.eyes[0]), springs(FACES.fierce.eyes[1])],
+                  mouth:springs(FACES.fierce.mouth), look:springs({ x:0, y:0 }) };
+  function aim(s, o){ for (const k in o) s[k].to = o[k]; }
+  function snap(s){ for (const k in s){ s[k].x = s[k].to; s[k].v = 0; } }
+  function all(){ return state.eyes.concat([state.mouth, state.look]); }
+  function val(s){ const o = {}; for (const k in s) o[k] = s[k].x; return o; }
+
+  let current = 'fierce', travel = 0, last = 0, px = null, py = null;
+  let raf = 0, prev = 0, t = 0, stopAt = 0;
+
+  function setFace(name){
+    current = name;
+    aim(state.eyes[0], FACES[name].eyes[0]); aim(state.eyes[1], FACES[name].eyes[1]); aim(state.mouth, FACES[name].mouth);
+    if (still) all().forEach(snap);
+  }
+  function draw(){
+    const L = val(state.look), m = val(state.mouth);
+    const e0 = val(state.eyes[0]), e1 = val(state.eyes[1]);
+    e0.x += L.x; e0.y += L.y; e1.x += L.x; e1.y += L.y; m.y += L.y;
+    eyeEls[0].setAttribute('d', eyePath(e0, 82, 138, 1));
+    eyeEls[1].setAttribute('d', eyePath(e1, 118, 138, -1));
+    mouthEl.setAttribute('d', mouthPath(m, L.x));
+    mouthEl.setAttribute('opacity', Math.max(0, Math.min(1, m.a)).toFixed(3));
+    body.setAttribute('d', flamePath(t));
+    // never quite still: a slow bob, drift and rock from its base, leaning a little to the cursor
+    flame.setAttribute('transform', still ? '' :
+      'translate(' + (1.8 * Math.sin(t * 0.7)).toFixed(2) + ' ' + (2.2 * Math.sin(t * 1.6)).toFixed(2) + ') rotate(' +
+      (1.6 * Math.sin(t * 1.1) + L.x * 0.5).toFixed(2) + ' 100 182)');
+  }
+  function frame(now){
+    const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
+    t += dt;
+    all().forEach(function(s){ for (const k in s){ const p = s[k];
+      p.v += (K * (p.to - p.x) - DAMP * p.v) * dt; p.x += p.v * dt; } });
+    draw();
+    if (panel.classList.contains('is-open') || now < stopAt) raf = requestAnimationFrame(frame);
+    else raf = 0;
+  }
+  function run(){ if (still){ draw(); return; } if (!raf){ prev = performance.now(); raf = requestAnimationFrame(frame); } }
+
+  window.addEventListener('mousemove', function(e){
+    if (!panel.classList.contains('is-open')){ px = null; return; }
+    // the eyes lean toward the cursor, a few units at most
+    const r = svg.getBoundingClientRect();
+    const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height * 0.69);
+    const d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 400);
+    aim(state.look, { x:dx / d * 4 * k, y:dy / d * 3 * k });
+    if (still) snap(state.look);
+    if (px !== null) travel += Math.hypot(e.clientX - px, e.clientY - py);
+    px = e.clientX; py = e.clientY;
+    const now = performance.now();
+    if (travel >= STEP && now - last >= GAP_MS){
+      travel = 0; last = now;
+      let n; do { n = names[Math.floor(Math.random() * names.length)]; } while (n === current);
+      setFace(n);
+    }
+    run();
+  }, { passive:true });
+
+  // runs only while ABOUT is open (and through its fade out); back to its own face for next time
+  new MutationObserver(function(){
+    if (panel.classList.contains('is-open')){ run(); return; }
+    travel = 0; px = null; stopAt = performance.now() + 700;
+    setTimeout(function(){
+      if (panel.classList.contains('is-open')) return;
+      setFace('fierce'); aim(state.look, { x:0, y:0 }); all().forEach(snap); draw();
+    }, 700);
+  }).observe(panel, { attributes:true, attributeFilter:['class'] });
+})();

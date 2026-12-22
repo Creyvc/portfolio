@@ -36,7 +36,7 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite","name":"Vuthy Cheam","url":"https://vuthycheam.com/"}
 </script>
-<link rel="stylesheet" href="css/style.css?v=346">
+<link rel="stylesheet" href="css/style.css?v=347">
 <link rel="prefetch" href="contact.html">
 <script>
 /* Arrived from another page of the site: mark <html> BEFORE the body renders so
@@ -137,9 +137,20 @@
         <p class="whois-bio">Vuthy Cheam is a Computer Science student exploring software engineering across full-stack web, AI/ML and data science, and cloud and DevOps, alongside UI/UX design.</p>
         <p class="whois-note">AVAILABLE REMOTE / HYBRID / ON-SITE</p>
       </div>
-      <!-- an empty box for now, where a picture will go: put an <img> inside it, and it fills
-           the box (style.css, "the picture box") -->
-      <div class="whois-avatar" aria-hidden="true"></div>
+      <!-- an ink flame that flickers, with a face that changes as the cursor moves and holds
+           when it stops (main.js "About face", which draws it every frame; this is its first) -->
+      <div class="whois-avatar" aria-hidden="true">
+        <svg viewBox="0 0 200 200">
+          <g class="flame">
+            <path class="flame-body" fill="#17181C" d="M50 132 C41.0 103.4 41.0 95.6 34.0 80.0 C36.4 89.0 49.6 97.0 58.0 100.0 C49.0 74.7 76.2 67.8 69.2 54.0 C71.2 66.6 82.4 77.8 89.5 82.0 C97.2 70.9 109.2 41.4 111.4 8.3 C104.4 29.0 130.6 39.4 121.6 77.5 C132.4 73.6 149.3 63.1 152.4 51.4 C145.4 75.6 159.0 87.6 150.0 132.0 A50 50 0 0 1 50 132 Z"/>
+            <g fill="#fff" stroke="#fff" stroke-linejoin="round" stroke-linecap="round">
+              <path class="flame-eye" stroke-width="1.5" d="M96.0 139.5 L95.9 139.5 L95.4 140.8 L94.7 142.2 L93.8 143.4 L92.6 144.5 L91.2 145.6 L89.6 146.4 L87.8 147.1 L85.9 147.6 L84.0 147.9 L82.0 148.0 L80.0 147.9 L78.1 147.6 L76.2 147.1 L74.4 146.4 L72.8 145.6 L71.4 144.5 L70.2 143.4 L69.3 142.2 L68.6 140.8 L68.1 139.4 L68.0 138.0 L68.1 136.6 L68.6 135.2 L69.3 133.8 L70.2 132.6 L71.4 131.6 L72.8 132.1 L74.4 132.6 L76.2 133.1 L78.1 133.7 L80.0 134.4 L82.0 135.0 L84.0 135.6 L85.9 136.3 L87.8 136.9 L89.6 137.4 L91.2 137.9 L92.6 138.4 L93.8 138.8 L94.7 139.1 L95.4 139.3 L95.9 139.5Z"/>
+              <path class="flame-eye" stroke-width="1.5" d="M132.0 138.0 L131.9 139.4 L131.4 140.8 L130.7 142.2 L129.8 143.4 L128.6 144.5 L127.2 145.6 L125.6 146.4 L123.8 147.1 L121.9 147.6 L120.0 147.9 L118.0 148.0 L116.0 147.9 L114.1 147.6 L112.2 147.1 L110.4 146.4 L108.8 145.6 L107.4 144.5 L106.2 143.4 L105.3 142.2 L104.6 140.8 L104.1 139.5 L104.0 139.5 L104.1 139.5 L104.6 139.3 L105.3 139.1 L106.2 138.8 L107.4 138.4 L108.8 137.9 L110.4 137.4 L112.2 136.9 L114.1 136.3 L116.0 135.6 L118.0 135.0 L120.0 134.4 L121.9 133.7 L123.8 133.1 L125.6 132.6 L127.2 132.1 L128.6 131.6 L129.8 132.6 L130.7 133.8 L131.4 135.2 L131.9 136.6Z"/>
+              <path class="flame-mouth" stroke-width="3.5" opacity="0" d="M100.0 158.0 Q100.0 158.0 100.0 158.0 Q100.0 158.0 100.0 158.0Z"/>
+            </g>
+          </g>
+        </svg>
+      </div>
     </div>
   </section>
 
@@ -190,6 +201,6 @@
     </div>
   </section>
 
-  <script src="js/main.js?v=401"></script>
+  <script src="js/main.js?v=402"></script>
 </body>
 </html> 
