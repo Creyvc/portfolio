@@ -2624,7 +2624,7 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   const CELL = 18, PAD = 90, CORE = 48, TILT = -12 * Math.PI / 180, COLOUR = '#0b0b0b';
   const OPEN = 0.85, EDGE = 1.15;            // the opening, and its ragged band, in oval radii
   const IN_MS = 900, OUT_MS = 600, JITTER = 0.3, FLIPS = 8, FLIP_MS = 300;
-  let cells = [], edge = [], raf = 0, timer = 0, ratio = 1, level = 0, index = new Map();
+  let cells = [], edge = [], raf = 0, timer = 0, ratio = 1, level = 0;
 
   // the bio, the availability line and the drawing, in layout coordinates
   // (offset* ignores the pop-in transform)
@@ -2650,8 +2650,6 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
     cells = []; edge = [];
     // the grid is anchored on the opening's centre so it sits square on the text
     const x0 = cx - Math.ceil(cx / CELL) * CELL, y0 = cy - Math.ceil(cy / CELL) * CELL;
-    panel.pixelGrid = { x0:x0, y0:y0, cell:CELL };   // "About face" puts its burst's pixels on it
-    index = new Map();
     for (let y = y0; y < H; y += CELL){
       for (let x = x0; x < W; x += CELL){
         const mx = x + CELL / 2, my = y + CELL / 2;
@@ -2666,7 +2664,6 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
         const c = { x:x, y:y, r:r, k:Math.min(inward, 1) * (1 - JITTER) + Math.random() * JITTER };
         c.on = r >= EDGE || roll(c);
         cells.push(c);
-        index.set(Math.round((x - x0) / CELL) + ',' + Math.round((y - y0) / CELL), c);
         if (r < EDGE) edge.push(c);
       }
     }
@@ -2716,21 +2713,8 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   }
   function stop(){ cancelAnimationFrame(raf); clearInterval(timer); raf = timer = 0; }
 
-  // the first block there is along a ray from (x, y), in the panel's px (for "About face", whose
-  // burst throws its pieces at the blocks): its corner, and its k, so when it'll go (at
-  // (1 - k) of the way through the exit); null if the ray leaves the window first
-  panel.pixelHit = function(x, y, dx, dy){
-    const g = panel.pixelGrid, W = panel.clientWidth, H = panel.clientHeight;
-    for (let d = 0; d < 3000; d += CELL / 3){
-      const px = x + dx * d, py = y + dy * d;
-      if (px < 0 || py < 0 || px > W || py > H) return null;
-      const c = index.get(Math.floor((px - g.x0) / CELL) + ',' + Math.floor((py - g.y0) / CELL));
-      if (c && c.on && c.k <= level) return { x:c.x, y:c.y, k:c.k, d:d };
-    }
-    return null;
-  };
   // the pop-up code calls this to close ABOUT: the blocks fly back out first (over ms, if the
-  // caller wants it quicker: "About face" does, to keep up with its burst)
+  // caller wants it quicker: "About face" does, to keep up with its flight)
   panel.exit = function(ms){
     clearInterval(timer);
     if (still || !cells.length) return Promise.resolve();
@@ -3618,8 +3602,9 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
    head's edge licked by flames running up it, and each tongue its own flame rooted in the head, shooting up and dropping back unevenly (noise, not a sine),
    swaying, with a ripple running up it from root to tip; now and then a little flame breaks off a
    tip, rises and burns out; and the whole of it bobs and rocks from its base. Leaving ABOUT, the
-   words fade as it flares up, then it bursts into shards flung out at the black blocks, landing
-   against them as pixels on their grid, and going with them as the blocks leave.
+   words fade as it crouches, then it leaps off and flies free as a flame (fluttering, stretched
+   along its way, its tongues streaming and whipping round), swooping round the opening, behind
+   the black blocks and out past an edge of the window, shedding little flames, as they leave.
    It drifts a little toward the cursor on a soft spring, tilting into the move, and its tongues
    trail behind as it goes (they're pushed by its speed); its eyes look that way too. While the cursor moves, every STEP px of travel (at most every GAP_MS) gives it
    a new face, never the same one twice running; when the cursor stops, the face holds. Every face
@@ -3756,7 +3741,6 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   if (!svg) return;
   const flame = svg.querySelector('.flame'), body = svg.querySelector('.flame-body'), sparkEl = svg.querySelector('.flame-sparks');
   const core = svg.querySelector('.flame-core'), words = panel.querySelector('.whois-copy');
-  const ash = svg.querySelector('.flame-ash'), ring = svg.querySelector('.flame-ring');
   const eyeEls = svg.querySelectorAll('.flame-eye'), mouthEl = svg.querySelector('.flame-mouth');
   const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const STEP = 80, GAP_MS = 260;       // cursor travel per new face, and the least time between two
@@ -3765,15 +3749,12 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   const REACH_X = 28, REACH_Y = 18;    // how far it drifts, in the 200-unit box (~27px across; the owner
                                        // asked for it to follow more: it was 11 / 7)
   const DRAG = 0.1, DRAG_MAX = 14;     // its tips trail by its speed times this, at most this far
-  // leaving ABOUT, one quick connected move: the words fade (style.css .is-leaving) and FLARE_AT
-  // in the flame flares up for FLARE_MS, then bursts; its shards turn to pixels PIX_AT (s) on,
-  // the blocks start leaving BLOCKS_MS after the burst, over BLOCKS_OUT_MS (quicker than their
-  // usual 600), and the pixels go in the same wave, just ahead of them (~0.85s, click to closed)
-  const FLARE_AT = 60, FLARE_MS = 110, BLOCKS_MS = 215, BLOCKS_OUT_MS = 460, PIX_AT = 0.13;
-  // the shards (THROWN, the share of them) are flung at the blocks, landing FLY_MIN..FLY_MAX s
-  // after the burst, just before the blocks start to go
-  const THROWN = 1, FLY_MIN = 0.13, FLY_MAX = 0.21;
-  const SHARDS = 200, DUST = 80, EMBERS = 12;   // what it bursts into
+  // leaving ABOUT, it flies off: the words fade (style.css .is-leaving), and LEAVE_AT in the flame
+  // crouches for WIND_MS, then leaps and flies free for FLY_MS, round the opening and out past an
+  // edge of the window. The blocks start leaving BLOCKS_AT into the flight, over BLOCKS_OUT_MS
+  // (quicker than their usual 600), and the pop-up closes as it's gone (~1.06s, click to closed)
+  const LEAVE_AT = 60, WIND_MS = 150, FLY_MS = 850, BLOCKS_AT = 330, BLOCKS_OUT_MS = 460;
+  const K_SQ = 420, D_SQ = 16;         // the bouncy spring it crouches and springs up on
   const names = Object.keys(FACES);
 
   // every number of the face (both eyes, the mouth, where it looks) is a spring heading for its
@@ -3793,7 +3774,7 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   let sparks = [], nextSpark = 0.4;
   function burn(){
     nextSpark -= dt;
-    if (nextSpark <= 0 && tips.length && !flareAt){
+    if (nextSpark <= 0 && tips.length && !leaveAt){
       nextSpark = 0.25 + Math.random() * 0.55;
       const i = 2 + Math.floor(Math.random() * 3), tip = tips[i];   // from the three tall ones
       sparks.push({ x:tip[0], y:tip[1] + 4, age:0, life:0.55 + Math.random() * 0.35,
@@ -3811,156 +3792,94 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
     sparkEl.setAttribute('d', d);
   }
 
-  // the burst: shards picked from inside the flame's own shape (so it reads as the shape breaking
-  // apart) blow out from its middle (the ones from its tongues carried on up), with a puff of fine
-  // dust and a few embers in the accent colour. Most are flung all the way to the black blocks
-  // round the opening and land against them as pixels (black squares a third of a block, on the
-  // blocks' own grid), each going when the block it hit goes, so the burst ends in the blocks and
-  // leaves with them; the rest become pixels where they slow, and go as the blocks start to
-  let flareAt = 0, burstAt = 0, flakes = [], seeds = [];
-  let fx = 0, fy = 0, fr = 0;            // the flame's last drift and tilt (frozen at the burst)
-  const SVGNS = 'http://www.w3.org/2000/svg';
-  const ACCENT = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#B4371F';
-  // where the pieces come from, picked as it starts to flare (one frame's work, out of the burst's)
-  function pick(){
-    const inside = typeof body.isPointInFill === 'function' && typeof DOMPoint === 'function'
-      ? function(x, y){ return body.isPointInFill(new DOMPoint(x, y)); }
-      : function(x, y){ return Math.hypot((x - 100) / 52, (y - 125) / 62) < 1; };
-    seeds = [];
-    for (let tries = 0; seeds.length < SHARDS + DUST && tries < (SHARDS + DUST) * 5; tries++){
-      const x = 18 + Math.random() * 164, y = Math.random() * 186;
-      if (inside(x, y)) seeds.push([x, y]);
-    }
-  }
-  function add(tag, attrs){
-    const el = document.createElementNS(SVGNS, tag);
-    for (const k in attrs) el.setAttribute(k, attrs[k]);
-    ash.appendChild(el);
-    return el;
-  }
-  // a broken shard: 3 to 5 corners at uneven distances round its middle
-  function shard(size){
-    const n = 3 + Math.floor(Math.random() * 3), a0 = Math.random() * 6.28;
-    let d = '';
-    for (let i = 0; i < n; i++){
-      const a = a0 + i / n * 6.28 + (Math.random() - 0.5) * 0.9, r = size * (0.5 + Math.random() * 0.5);
-      d += (i ? 'L' : 'M') + (Math.cos(a) * r).toFixed(2) + ' ' + (Math.sin(a) * r).toFixed(2);
-    }
-    return d + 'Z';
-  }
-  // the blocks' grid (About pixels shares it as panel.pixelGrid), in the svg's own units: where it
-  // starts and the size of a pixel (a third of a block). The ash layer sits outside the drifting, tilting flame, so it's square to it
-  let grid = null;
-  function measure(){
-    const r = svg.getBoundingClientRect(), pr = panel.getBoundingClientRect(), u = r.width / 200;
-    const g = panel.pixelGrid || { x0:0, y0:0, cell:18 };
-    grid = { u:u, ox:(pr.left + g.x0 - r.left) / u, oy:(pr.top + g.y0 - r.top) / u, cell:g.cell / 3 / u,
-             sx:r.left - pr.left, sy:r.top - pr.top };   // the svg's corner in the panel's px
-  }
-  // the corner of the cell a point is in
-  function snapTo(v, o){ return o + Math.floor((v - o) / grid.cell) * grid.cell; }
-  function explode(scale){
-    measure();
-    const c = Math.cos(fr * Math.PI / 180), s = Math.sin(fr * Math.PI / 180);
-    // from the flame's own units (flared from its base, tilted round it, drifted) into the svg's
-    const at = function(p){
-      const x = 100 + (p[0] - 100) * scale - 100, y = 182 + (p[1] - 182) * scale - 182;
-      return [100 + x * c - y * s + fx, 182 + x * s + y * c + fy];
-    };
-    const mid = at([100, 130]);
-    const out = function(p, lo, hi){
-      const dx = p[0] - mid[0], dy = p[1] - mid[1], d = Math.hypot(dx, dy) || 1;
-      const speed = (lo + Math.random() * (hi - lo)) * (0.55 + 0.45 * Math.min(1, d / 60));
-      return [dx / d * speed + (Math.random() - 0.5) * 50, dy / d * speed - 30 - Math.random() * 30 - (p[1] < mid[1] - 30 ? 60 : 0)];
-    };
-    flakes = [];
-    const exitAt = burstAt + BLOCKS_MS;
-    seeds.forEach(function(sd, i){
-      const p = at(sd), dust = i >= SHARDS, v = out(p, dust ? 220 : 200, dust ? 460 : 430);
-      const el = dust ? add('circle', { r:(0.7 + Math.random() * 0.9).toFixed(2), fill:'#17181C' })
-                      : add('path', { d:shard(2.4 + Math.random() * 3.2), fill:'#17181C' });
-      const f = { el:el, kind:dust ? 'dust' : 'shard', x:p[0], y:p[1], vx:v[0], vy:v[1],
-                  a:Math.random() * 360, spin:(Math.random() - 0.5) * 900, age:0,
-                  life:dust ? 0.22 + Math.random() * 0.18 : 1, ph:Math.random() * 6.3,
-                  pixAt:PIX_AT * (0.7 + Math.random() * 0.6), goneAt:exitAt + Math.random() * 90 };
-      // most shards are thrown at the blocks: along their way out to the first block there, to
-      // land against it as a pixel, and go when that block goes
-      if (!dust && panel.pixelHit && Math.random() < THROWN){
-        const sp = Math.hypot(v[0], v[1]) || 1, dx = v[0] / sp, dy = v[1] / sp;
-        const X = grid.sx + p[0] * grid.u, Y = grid.sy + p[1] * grid.u;
-        const hit = panel.pixelHit(X, Y, dx, dy);
-        if (hit){
-          const back = hit.d - grid.cell * grid.u * (0.3 + Math.random() * 1.4);   // just short of it
-          f.tx = (X + dx * back - grid.sx) / grid.u; f.ty = (Y + dy * back - grid.sy) / grid.u;
-          f.x0 = p[0]; f.y0 = p[1];
-          f.fly = FLY_MIN + Math.random() * (FLY_MAX - FLY_MIN);
-          f.goneAt = exitAt + (1 - hit.k) * BLOCKS_OUT_MS;
-          f.kind = 'thrown';
-          // most land as a pixel, a third of a block; some as two thirds; some as a whole block,
-          // so the black visibly grows where the burst hits it
-          const r = Math.random();
-          f.size = r < 0.5 ? 1 : r < 0.8 ? 2 : 3;
-        }
+  // the flight. Its route is planned in the window's px as it leaves: up off its spot to a point
+  // somewhere above (either side), on round the opening in a wide turn to a second point, and away
+  // round the turn out past the edge that way, far enough that none of it shows; a smooth
+  // (centripetal Catmull-Rom) curve through those, flown slow to fast. Its frame can't move,
+  // so the flame's own transform carries it there, in the svg's units (cx, cy: its middle)
+  let leaveAt = 0, route = null, flying = false, cx = 0, cy = 0, bx = 0, by = 0, vx = 0, vy = 0, shedAcc = 0;
+  const wind = { x:0, y:0, vx:0, vy:0 };   // its speed as its fire feels it: a beat behind, overshooting, so its tongues whip round on a turn
+  let fx = 0, fy = 0, fr = 0;            // the flame's drift and tilt
+  const sq = { x:1, v:0, to:1 };         // its crouch (1: as it is)
+  const face = svg.querySelector('.flame-face'), trailEl = svg.querySelector('.flame-trail'), emberEl = svg.querySelector('.flame-embers');
+  emberEl.setAttribute('fill', getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#B4371F');
+  const MID = 52;                        // its middle, above the base (100, 182) it rocks on
+  function plan(){
+    const r = svg.getBoundingClientRect(), u = r.width / 200, W = window.innerWidth, H = window.innerHeight;
+    const rad = fr * Math.PI / 180;
+    cx = bx = 100 + fx + MID * Math.sin(rad); cy = by = 182 + fy - MID * Math.cos(rad);
+    const S = [r.left + cx * u, r.top + cy * u];
+    const M = 110, keep = function(p){ return [Math.max(M, Math.min(W - M, p[0])), Math.max(M, Math.min(H - M, p[1]))]; };
+    const turn = Math.random() < 0.5 ? -1 : 1, a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
+    const sweep = turn * (1.9 + Math.random() * 0.9);
+    const R1 = 200 + Math.random() * 120, R2 = 230 + Math.random() * 130;
+    const P1 = keep([S[0] + Math.cos(a) * R1, S[1] + Math.sin(a) * R1]);
+    const P2 = keep([S[0] + Math.cos(a + sweep) * R2, S[1] + Math.sin(a + sweep) * R2]);
+    const out = a + sweep + turn * Math.PI / 2 * (0.6 + Math.random() * 0.5);
+    const dx = Math.cos(out), dy = Math.sin(out), far = 220 * u;   // it's under 200 units every way from its middle
+    const tx = dx > 0 ? (W + far - P2[0]) / dx : dx < 0 ? (-far - P2[0]) / dx : Infinity;
+    const ty = dy > 0 ? (H + far - P2[1]) / dy : dy < 0 ? (-far - P2[1]) / dy : Infinity;
+    const E = [P2[0] + dx * Math.min(tx, ty), P2[1] + dy * Math.min(tx, ty)];
+    const ctl = [[S[0], S[1] + 260], S, P1, P2, E, [E[0] + dx * 300, E[1] + dy * 300]];
+    const pts = [S], len = [0];
+    for (let i = 1; i < 4; i++){
+      for (let j = 1; j <= 60; j++){
+        const p = catmull(ctl[i - 1], ctl[i], ctl[i + 1], ctl[i + 2], j / 60), q = pts[pts.length - 1];
+        len.push(len[len.length - 1] + Math.hypot(p[0] - q[0], p[1] - q[1])); pts.push(p);
       }
-      flakes.push(f);
-    });
-    for (let i = 0; i < EMBERS; i++){
-      const p = at(seeds[Math.floor(Math.random() * seeds.length)] || [100, 120]), v = out(p, 180, 320);
-      flakes.push({ el:add('circle', { r:(1.3 + Math.random() * 1).toFixed(2), fill:ACCENT }), kind:'ember',
-                    x:p[0], y:p[1], vx:v[0] * 0.8, vy:v[1] - 60, a:0, spin:0, age:0, life:0.3 + Math.random() * 0.2, ph:Math.random() * 6.3 });
+    }
+    route = { pts:pts, len:len, left:r.left, top:r.top, u:u, i:0 };
+  }
+  function catmull(p0, p1, p2, p3, f){
+    const k = function(a, b){ return Math.sqrt(Math.hypot(b[0] - a[0], b[1] - a[1])) || 1e-4; };
+    const t1 = k(p0, p1), t2 = t1 + k(p1, p2), t3 = t2 + k(p2, p3), t = t1 + (t2 - t1) * f;
+    const L = function(a, b, ta, tb){ const w = (t - ta) / (tb - ta); return [a[0] + (b[0] - a[0]) * w, a[1] + (b[1] - a[1]) * w]; };
+    const A1 = L(p0, p1, 0, t1), A2 = L(p1, p2, t1, t2), A3 = L(p2, p3, t2, t3);
+    return L(L(A1, A2, 0, t2), L(A2, A3, t1, t3), t1, t2);
+  }
+  // where it is, d px along the route
+  function along(d){
+    const R = route, n = R.len.length;
+    while (R.i < n - 2 && R.len[R.i + 1] < d) R.i++;
+    const a = R.pts[R.i], b = R.pts[R.i + 1], w = Math.min(1, (d - R.len[R.i]) / ((R.len[R.i + 1] - R.len[R.i]) || 1));
+    return [(a[0] + (b[0] - a[0]) * w - R.left) / R.u, (a[1] + (b[1] - a[1]) * w - R.top) / R.u];
+  }
+  // it sheds little flames as it goes, one every SHED units of the way, from behind it and
+  // across its width; they rise and burn out where they were left, and now and then an ember
+  const SHED = 6;
+  let trail = [];
+  function shed(x0, y0, x1, y1){
+    const d = Math.hypot(x1 - x0, y1 - y0), sp = Math.hypot(vx, vy) || 1, ux = vx / sp, uy = vy / sp;
+    shedAcc += d;
+    for (let n = 0; shedAcc >= SHED && n < 10; n++){
+      shedAcc -= SHED;
+      const w = Math.random(), side = (Math.random() - 0.5) * 70, back = 15 + Math.random() * 40;
+      trail.push({ x:x0 + (x1 - x0) * w - ux * back - uy * side, y:y0 + (y1 - y0) * w - uy * back + ux * side,
+                   age:0, life:0.22 + Math.random() * 0.22, r:2.6 + Math.random() * 3.6, rise:10 + Math.random() * 24,
+                   vx:(Math.random() - 0.5) * 24, ember:Math.random() < 0.14 });
     }
   }
-  // a shard becomes a pixel: a black square on the blocks' grid, a third of a block
-  // (a bigger one sits on the grid of its own size, so a whole one lines up with the blocks)
-  function pixel(p){
-    const n = p.size || 1, c = grid.cell * n;
-    p.el.setAttribute('d', 'M0 0h' + c.toFixed(3) + 'v' + c.toFixed(3) + 'h-' + c.toFixed(3) + 'Z');
-    p.el.setAttribute('fill', '#0b0b0b');
-    p.vx = p.vy = 0;
-    p.kind = 'pixel';
-    const x = grid.ox + Math.floor((p.x - grid.ox) / c) * c, y = grid.oy + Math.floor((p.y - grid.oy) / c) * c;
-    p.el.setAttribute('transform', 'translate(' + x.toFixed(2) + ' ' + y.toFixed(2) + ')');
-  }
-  function drift(){
-    const now = performance.now();
-    flakes = flakes.filter(function(p){
+  function burnTrail(){
+    let d = '', e = '';
+    trail = trail.filter(function(p){
       p.age += dt;
-      if (p.kind === 'pixel'){
-        // a pixel stays put, then blinks out with its block (or as the blocks start to go)
-        if (now >= p.goneAt){ p.el.remove(); return false; }
-        return true;
-      }
       const k = p.age / p.life;
-      if (k >= 1 && p.kind !== 'shard'){ p.el.remove(); return false; }
-      const drag = Math.exp(-dt * (p.kind === 'ember' ? 3 : 6));         // the blast dies off fast
-      p.vx *= drag; p.vy = p.vy * drag - (p.kind === 'shard' ? 20 : 50) * dt;
-      p.x += (p.vx + (p.kind === 'ember' ? 6 : 10) * Math.sin(p.age * 7 + p.ph)) * dt; p.y += p.vy * dt;
-      if (p.kind === 'ember'){
-        p.el.setAttribute('transform', 'translate(' + p.x.toFixed(2) + ' ' + p.y.toFixed(2) + ') scale(' + (1 - k * 0.6).toFixed(3) + ')');
-        p.el.setAttribute('opacity', ((1 - smoothstep(0.4, 1, k)) * (0.75 + 0.25 * Math.sin(p.age * 40 + p.ph))).toFixed(3));
-        return true;
-      }
-      if (p.kind === 'thrown'){
-        // flung at the blocks, fast then slowing as it gets there, spinning down; there it
-        // becomes a pixel against the block it hit
-        const k = Math.min(1, p.age / p.fly), e = 1 - Math.pow(1 - k, 3);
-        p.x = p.x0 + (p.tx - p.x0) * e; p.y = p.y0 + (p.ty - p.y0) * e;
-        if (k >= 1){ pixel(p); return true; }
-        p.a += p.spin * (1 - e) * dt;
-        p.el.setAttribute('transform', 'translate(' + p.x.toFixed(2) + ' ' + p.y.toFixed(2) + ') rotate(' + p.a.toFixed(1) + ')');
-        return true;
-      }
-      if (p.kind === 'dust'){
-        p.el.setAttribute('transform', 'translate(' + p.x.toFixed(2) + ' ' + p.y.toFixed(2) + ')');
-        p.el.setAttribute('opacity', (1 - k).toFixed(3));
-        return true;
-      }
-      // the rest turn into pixels where they are, and go as the blocks start to
-      if (p.age >= p.pixAt){ pixel(p); return true; }
-      p.a += p.spin * dt; p.spin *= drag;
-      p.el.setAttribute('transform', 'translate(' + p.x.toFixed(2) + ' ' + p.y.toFixed(2) + ') rotate(' + p.a.toFixed(1) + ')');
+      if (k >= 1) return false;
+      const x = p.x + p.vx * k + 2 * Math.sin(p.age * 9), y = p.y - p.rise * (1 - (1 - k) * (1 - k));
+      if (p.ember){
+        const r = (0.9 + p.r * 0.2) * (1 - k * 0.6);
+        e += 'M' + (x - r).toFixed(1) + ' ' + y.toFixed(1) + 'a' + r.toFixed(2) + ' ' + r.toFixed(2) + ' 0 1 0 ' + (2 * r).toFixed(2) + ' 0a' + r.toFixed(2) + ' ' + r.toFixed(2) + ' 0 1 0 ' + (-2 * r).toFixed(2) + ' 0';
+      } else d += sparkPath(x, y, p.r * Math.pow(1 - k, 0.8)) + ' ';
       return true;
     });
+    trailEl.setAttribute('d', d); emberEl.setAttribute('d', e);
+  }
+  function leave(){
+    plan();
+    leaveAt = performance.now(); flying = false; vx = vy = 0; shedAcc = 0; wind.x = wind.y = wind.vx = wind.vy = 0;
+    sparks = []; sparkEl.setAttribute('d', '');
+    sq.to = 0.86;                        // it crouches, bracing
+    setFace('squint');
   }
 
   function smoothstep(a, b, x){ x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }
@@ -3977,28 +3896,58 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
     eyeEls[1].setAttribute('d', eyePath(e1, 118, 138, -1));
     mouthEl.setAttribute('d', mouthPath(m, L.x));
     mouthEl.setAttribute('opacity', Math.max(0, Math.min(1, m.a)).toFixed(3));
-    const clamp = function(v){ return Math.max(-DRAG_MAX, Math.min(DRAG_MAX, v)); };
-    // leaving: it flares (swells from its base, tongues surging, flickering wild), then bursts;
-    // the shape fades out under the flakes in the first few frames of the burst, and a faint ring
-    // goes out from it
+    const clamp = function(v, n){ n = n || DRAG_MAX; return Math.max(-n, Math.min(n, v)); };
     const now = performance.now();
-    const f = flareAt ? smoothstep(0, 1, Math.min(1, (now - flareAt) / FLARE_MS)) : 0;
-    if (flareAt && !burstAt && f >= 1){ burstAt = now; explode(1 + 0.1 * f); sparks = []; }
-    const b = burstAt ? (now - burstAt) / 1000 : 0;
-    const sc = 1 + 0.1 * f * f, shake = burstAt ? 0 : 1.6 * f * Math.sin(now * 0.11);   // trembling as it swells
-    core.setAttribute('transform', f ? 'translate(' + (100 + shake).toFixed(2) + ' 182) scale(' + sc.toFixed(3) + ') translate(-100 -182)' : '');
-    core.setAttribute('opacity', burstAt ? Math.max(0, 1 - b / 0.06).toFixed(3) : '1');
-    if (burstAt){
-      const r = Math.min(1, b / 0.38), e = 1 - Math.pow(1 - r, 3);
-      ring.setAttribute('r', (34 + 70 * e).toFixed(1));
-      ring.setAttribute('stroke-width', (3 * (1 - e) + 0.4).toFixed(2));
-      ring.setAttribute('opacity', (0.3 * (1 - r)).toFixed(3));
+    // leaving: it crouches, then springs up out of the crouch into its flight, and flies as a
+    // flame: fluttering about its route, stretched out along the way it's going, its tongues
+    // streaming back and whipping round on the turns a beat late, its edge licking wild, its
+    // face slid toward the front and looking ahead, leaning a little into the move
+    const w = leaveAt ? smoothstep(0, 1, (now - leaveAt) / WIND_MS) : 0;
+    const ft = leaveAt ? (now - leaveAt - WIND_MS) / FLY_MS : -1;
+    if (ft >= 0 && !flying){ flying = true; sq.to = 1; sq.v = 5; setFace('happy'); }
+    let stretch = '';
+    if (flying && ft <= 1.05){
+      const k = Math.min(1, ft), e = 0.35 * k + 0.65 * k * k * k;   // off quick, then faster and faster
+      const p = along(e * route.len[route.len.length - 1]);
+      if (dt > 0){ vx += ((p[0] - bx) / dt - vx) * Math.min(1, dt * 25); vy += ((p[1] - by) / dt - vy) * Math.min(1, dt * 25); }
+      bx = p[0]; by = p[1];
+      wind.vx += (90 * (vx - wind.x) - 11 * wind.vx) * dt; wind.x += wind.vx * dt;
+      wind.vy += (90 * (vy - wind.y) - 11 * wind.vy) * dt; wind.y += wind.vy * dt;
+      const sp = Math.hypot(vx, vy), ux = sp > 1 ? vx / sp : 0, uy = sp > 1 ? vy / sp : -1;
+      // it flutters across its route, the way a flame never goes straight
+      const fl = Math.min(1, ft * 4) * (9 * noise(t * 3.3 + 7) + 4 * noise(t * 8.1 + 2));
+      const nx = bx - uy * fl, ny = by + ux * fl;
+      if (!still) shed(cx, cy, nx, ny);
+      cx = nx; cy = ny;
+      fr += (clamp(vx * 0.012 + 6 * noise(t * 2.7 + 3), 24) - fr) * Math.min(1, dt * 10);
+      const rad = fr * Math.PI / 180;
+      fx = cx - 100 - MID * Math.sin(rad); fy = cy - 182 + MID * Math.cos(rad);
+      aim(state.look, { x:ux * 7, y:uy * 5 });
+      flame.setAttribute('transform', 'translate(' + fx.toFixed(2) + ' ' + fy.toFixed(2) + ') rotate(' + fr.toFixed(2) + ' 100 182)');
+      // stretched along its way (in its own, tilted frame), breathing a little; the face slid forward
+      const a = Math.atan2(uy, ux) * 180 / Math.PI - fr, st = Math.min(0.3, sp * 0.00011) * (1 + 0.25 * noise(t * 6 + 1));
+      stretch = ' translate(100 130) rotate(' + a.toFixed(1) + ') scale(' + (1 + st).toFixed(3) + ' ' + (1 - st * 0.45).toFixed(3) + ') rotate(' + (-a).toFixed(1) + ') translate(-100 -130)';
+      const lead = Math.min(7, sp * 0.004), c = Math.cos(-rad), s2 = Math.sin(-rad);
+      face.setAttribute('transform', 'translate(' + ((ux * c - uy * s2) * lead).toFixed(2) + ' ' + ((ux * s2 + uy * c) * lead).toFixed(2) + ')');
     }
-    if (!burstAt || b < 0.07) body.setAttribute('d', flamePath(t, clamp(-pos.x.v * DRAG), clamp(-pos.y.v * DRAG), 1 + 0.3 * f, f));
-    if (!still){ burn(); drift(); }
+    if (leaveAt){
+      const sx = 1 + (1 - sq.x) * 0.7;
+      core.setAttribute('transform', 'translate(100 182) scale(' + sx.toFixed(3) + ' ' + sq.x.toFixed(3) + ') translate(-100 -182)' + stretch);
+    }
+    if (ft <= 1){
+      // in flight the wind is turned into its tilted frame, and drags its tongues far further
+      let d;
+      if (flying){
+        const rad = fr * Math.PI / 180, c = Math.cos(rad), s2 = Math.sin(rad);
+        const lx = wind.x * c + wind.y * s2, ly = -wind.x * s2 + wind.y * c, sp = Math.hypot(wind.x, wind.y);
+        d = flamePath(t * 1.6, clamp(-lx * 0.03, 44), clamp(-ly * 0.045, 50), 1.15 + Math.min(0.3, sp * 0.0001), 1);
+      } else d = leaveAt ? flamePath(t, 0, 0, 1 + 0.15 * w, 0.6 * w)
+                         : flamePath(t, clamp(-pos.x.v * DRAG), clamp(-pos.y.v * DRAG));
+      body.setAttribute('d', d);
+    }
+    if (!still){ burn(); burnTrail(); }
     // never quite still: a slow bob and rock from its base; drifted toward the cursor, tilted into it
-    // (held where it was once it bursts, so the ash doesn't follow the cursor)
-    if (!burstAt && !still){
+    if (!leaveAt && !still){
       fx = pos.x.x + 1.2 * Math.sin(t * 0.7); fy = pos.y.x + 2.2 * Math.sin(t * 1.6);
       fr = 1.6 * Math.sin(t * 1.1) + pos.x.x * 0.25 + pos.x.v * 0.04;
       flame.setAttribute('transform', 'translate(' + fx.toFixed(2) + ' ' + fy.toFixed(2) + ') rotate(' + fr.toFixed(2) + ' 100 182)');
@@ -4010,6 +3959,7 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
     all().forEach(function(s){ for (const k in s){ const p = s[k];
       p.v += (K * (p.to - p.x) - DAMP * p.v) * dt; p.x += p.v * dt; } });
     for (const k in pos){ const p = pos[k]; p.v += (KP * (p.to - p.x) - DP * p.v) * dt; p.x += p.v * dt; }
+    sq.v += (K_SQ * (sq.to - sq.x) - D_SQ * sq.v) * dt; sq.x += sq.v * dt;
     draw();
     if (panel.classList.contains('is-open') || now < stopAt) raf = requestAnimationFrame(frame);
     else raf = 0;
@@ -4017,7 +3967,7 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   function run(){ if (still){ draw(); return; } if (!raf){ prev = performance.now(); raf = requestAnimationFrame(frame); } }
 
   window.addEventListener('mousemove', function(e){
-    if (!panel.classList.contains('is-open')){ px = null; return; }
+    if (!panel.classList.contains('is-open') || leaveAt){ px = null; return; }
     // the eyes look toward the cursor and the flame drifts a little that way (from where it
     // rests, so its own drift doesn't feed back)
     const r = svg.getBoundingClientRect(), u = r.width / 200;
@@ -4038,34 +3988,35 @@ document.querySelectorAll('.play-pop').forEach(function(panel){
   }, { passive:true });
 
   // leaving: the pop-up code calls panel.exit (About pixels' blocks going back out) and closes
-  // when it's done; ahead of that, the words fade and the flame flares and bursts
+  // when it's done; ahead of that, the words fade and the flame flies off, the blocks leaving
+  // behind it, and it's done when the flame is out of the window
   const blocksOut = panel.exit;
   panel.exit = function(){
-    const rest = function(){ return blocksOut ? blocksOut(still ? undefined : BLOCKS_OUT_MS) : undefined; };
-    if (still || !panel.classList.contains('is-open')) return Promise.resolve().then(rest);
+    const blocks = function(){ return blocksOut ? blocksOut(still ? undefined : BLOCKS_OUT_MS) : undefined; };
+    if (still || !panel.classList.contains('is-open')) return Promise.resolve().then(blocks);
     words.classList.add('is-leaving');     // (on the words, not the panel: About pixels restarts on any panel class change)
     return new Promise(function(done){
       setTimeout(function(){
-        pick();
-        flareAt = performance.now();
-        setFace('furious');                // it screws its face up as it flares
-        run();
-        setTimeout(done, FLARE_MS + BLOCKS_MS);
-      }, FLARE_AT);
-    }).then(rest);
+        leave(); run();
+        let gone;
+        setTimeout(function(){ gone = blocks(); }, WIND_MS + BLOCKS_AT);
+        setTimeout(function(){ done(gone); }, WIND_MS + FLY_MS);
+      }, LEAVE_AT);
+    });
   };
 
-  // back to its own face, whole and lit, for next time
+  // back to its own face, whole and in its place, for next time
   function reset(){
     setFace('fierce'); aim(state.look, { x:0, y:0 }); aim(pos, { x:0, y:0 }); all().forEach(snap); snap(pos);
-    sparks = []; dt = 0; flareAt = burstAt = 0; words.classList.remove('is-leaving');
-    flakes.forEach(function(p){ p.el.remove(); }); flakes = []; ring.setAttribute('opacity', '0');
+    sparks = []; dt = 0; leaveAt = 0; flying = false; route = null; vx = vy = 0;
+    sq.x = sq.to = 1; sq.v = 0; trail = []; trailEl.setAttribute('d', ''); emberEl.setAttribute('d', '');
+    core.setAttribute('transform', ''); face.setAttribute('transform', ''); words.classList.remove('is-leaving');
     draw();
   }
   // runs only while ABOUT is open (and through its fade out); reset once it's out of sight, or
   // at once if ABOUT opens again before that
   new MutationObserver(function(){
-    if (panel.classList.contains('is-open')){ if (flareAt) reset(); run(); return; }
+    if (panel.classList.contains('is-open')){ if (leaveAt) reset(); run(); return; }
     travel = 0; px = null; stopAt = performance.now() + 700;
     setTimeout(function(){ if (!panel.classList.contains('is-open')) reset(); }, 700);
   }).observe(panel, { attributes:true, attributeFilter:['class'] });
